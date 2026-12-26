@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI Laxmi – Voice AI &amp; Dukaan Billing</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#064e3b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI Laxmi">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+
+
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+<style type="text/tailwindcss">
+@layer components{.card{@apply bg-white rounded-3xl p-4 shadow-sm border border-slate-200}.chip{@apply text-xs border px-2.5 py-1.5 rounded-xl font-medium}.row{@apply flex justify-between items-center py-2 px-3 rounded-xl bg-slate-50 border border-slate-100}.nb{@apply flex flex-col items-center py-1 px-3 text-slate-500 text-[10px] font-bold}.nb.on{@apply text-emerald-800}}
+</style>
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{font-family:'Poppins','Noto Sans Devanagari',sans-serif;-webkit-tap-highlight-color:transparent;background:#0f172a}
+.font-num{font-family:'Bebas Neue','Poppins',sans-serif;letter-spacing:.5px}
+.pulse-ring{box-shadow:0 0 0 0 rgba(4,120,87,.7);animation:pr 2s infinite cubic-bezier(.66,0,0,1)}
+@keyframes pr{to{box-shadow:0 0 0 18px rgba(4,120,87,0)}}
+.wa-bg{background-color:#E5DDD5;background-image:radial-gradient(#d1c7bc 1px,transparent 1px);background-size:16px 16px}
+::-webkit-scrollbar{width:0}
+input{font-size:16px!important}
+button{touch-action:manipulation}
+.noscroll::-webkit-scrollbar{display:none}
+</style>
+</head>
+<body class="flex justify-center min-h-screen sm:p-4">
+<div class="relative w-full max-w-[420px] bg-slate-50 min-h-screen shadow-2xl flex flex-col overflow-x-hidden">
+
+<header class="bg-emerald-900 text-white px-4 py-3 shadow-md sticky top-0 z-30 flex items-center justify-between">
+  <div class="flex items-center gap-3">
+    <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-xl">🏪</div>
+    <div>
+      <h1 id="shop-name" onclick="editShop()" class="font-bold text-base leading-tight cursor-pointer">Sharma Ji Handlooms ✎</h1>
+      <span class="inline-block text-[10px] bg-emerald-800/80 text-emerald-200 px-2 py-0.5 rounded-full font-medium">Smart Auto-Merge Munim</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-2">
+    <button onclick="toggleLang()" class="text-xs bg-emerald-800/70 border border-emerald-600/50 px-2.5 py-1 rounded-lg font-semibold text-emerald-100">🌐 <span id="lang-label">हिंदी</span></button>
+    <button onclick="soundbox()" title="Soundbox" class="p-2 rounded-lg bg-emerald-700 text-amber-300 active:scale-95">🔊</button>
+  </div>
+</header>
+
+<!-- DUKAAN (bill) -->
+<main id="v-dukaan" class="flex-1 pb-36 px-4 pt-3 space-y-4">
+  <section class="card !p-3.5">
+    <div class="flex items-center justify-between mb-2 px-1">
+      <h2 class="text-xs font-bold text-slate-800 uppercase tracking-wide">👥 Active Bills (Grahak Chunein)</h2>
+      <button onclick="newCustomer()" class="text-[11px] bg-emerald-50 text-emerald-800 border border-emerald-300 font-bold px-2.5 py-1 rounded-xl">+ Naya Grahak</button>
+    </div>
+    <div id="pills" class="flex gap-2 overflow-x-auto pb-1 pt-1 noscroll"></div>
+  </section>
+  <div onclick="speakBill()" class="cursor-pointer bg-gradient-to-r from-amber-500 to-orange-600 text-white p-3.5 rounded-2xl shadow-lg flex items-center gap-3 border-2 border-amber-300 active:scale-[.99]">
+    <div class="w-11 h-11 rounded-full bg-white/20 flex items-center justify-center text-xl shrink-0">🔊</div>
+    <div><h2 class="font-bold text-sm">Awaaz Me Suniye (बोलकर सुनें)</h2><p class="text-[11px] text-amber-100">Dabayein aur bill ki jankari Hindi me sunein</p></div>
+  </div>
+
+  <section class="card text-center">
+    <div class="flex items-center justify-between text-xs mb-3">
+      <span class="text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">● DESI LIVE VOICE AI</span>
+      <span class="text-[11px] text-slate-400">Daba kar boliye</span>
+    </div>
+    <button id="mic-btn" onclick="toggleVoiceRecording()" class="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-600 to-teal-800 text-white flex flex-col items-center justify-center shadow-xl active:scale-95 pulse-ring border-4 border-emerald-100 mx-auto">
+      <span class="text-3xl">🎤</span><span id="mic-label" class="text-[10px] font-bold tracking-wider">BOLIYE</span>
+    </button>
+    <div class="mt-3 bg-slate-50 rounded-2xl p-3 text-left border border-slate-200">
+      <div class="flex items-center justify-between text-[11px] mb-1">
+        <span class="font-semibold text-emerald-800">✨ Aapne Kaha:</span>
+        <span id="ok-badge" class="text-[10px] bg-slate-200 text-slate-600 font-bold px-2 py-0.5 rounded-full">Intezaar…</span>
+      </div>
+      <p id="transcript-text" class="text-xs font-semibold text-slate-800 italic leading-relaxed">“Ramesh Kumar ko 3 meter silk 1250 ka aur 2 piece dhaga 200 ka”</p>
+      <div class="flex gap-2 mt-2">
+        <input id="say-input" placeholder="Ya yahan likhein…" class="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white text-slate-800" onkeydown="if(event.key==='Enter')sendText()">
+        <button onclick="sendText()" class="px-3 rounded-xl bg-emerald-700 text-white text-xs font-bold">Bhejo</button>
+      </div>
+      <p id="mic-note" class="text-[10px] text-slate-400 mt-1.5"></p>
+    </div>
+    <div class="mt-3 pt-3 border-t border-slate-100 text-left">
+      <div class="text-[11px] font-bold text-slate-500 mb-2">⚡ Smart Voice & Auto-Merge Test (1-Click):</div>
+      <div class="flex flex-col gap-1.5">
+        <button onclick="shortcut(0)" class="chip bg-emerald-50 border-emerald-200 text-emerald-900 flex justify-between"><span>🎤 “Ramesh: ₹450 Cotton Jodo”</span><b class="text-[10px]">Auto Merge</b></button>
+        <button onclick="shortcut(1)" class="chip bg-blue-50 border-blue-200 text-blue-900 flex justify-between"><span>🎤 “Anita: ₹850 Dupatta Jodo”</span><b class="text-[10px]">Auto Merge</b></button>
+        <button onclick="shortcut(2)" class="chip bg-amber-50 border-amber-200 text-amber-900 flex justify-between"><span>🎤 “Suresh: ₹1,200 Kurta Jodo”</span><b class="text-[10px]">Auto Merge</b></button>
+        <button onclick="shortcut(3)" class="chip bg-slate-100 border-slate-200 text-slate-800">🎤 “Ramesh ne 500 diye”</button>
+        <button onclick="shortcut(4)" class="chip bg-slate-100 border-slate-200 text-slate-800">🎤 “Aaj ki bikri kitni hai?”</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="bg-slate-200/80 p-1 rounded-2xl flex text-xs font-bold shadow-inner">
+    <button id="tab-pakka" onclick="setBillType('pakka')" class="flex-1 py-2.5 rounded-xl">PAKKA BILL (GST)</button>
+    <button id="tab-kaccha" onclick="setBillType('kaccha')" class="flex-1 py-2.5 rounded-xl">KACCHA PARCHA</button>
+  </div>
+
+  <section class="card space-y-4">
+    <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+      <div><h3 id="bill-title" class="font-extrabold text-lg text-slate-900">Pakka Bill</h3><p id="bill-no" class="text-xs text-slate-400 mt-0.5"></p></div>
+      <div class="text-right"><span id="tax-badge" class="text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase"></span><p id="bill-time" class="text-[10px] text-slate-400 mt-1"></p></div>
+    </div>
+    <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="cust-av" class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 font-bold flex items-center justify-center border border-emerald-300 shrink-0"></div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2"><h4 id="cust-name" class="font-bold text-sm text-slate-800 truncate"></h4><span id="cust-tag" class="text-[10px] bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full font-bold"></span></div>
+          <div class="text-xs text-slate-500 mt-0.5">📱 <span id="cust-ph"></span> <button id="pick-btn" onclick="pickContact()" class="hidden ml-1 text-emerald-700 font-bold underline">Contact se chunein</button></div>
+        </div>
+      </div>
+      <div class="text-right shrink-0"><span class="text-[10px] text-slate-400 font-bold uppercase block">Pichla Udhar</span><span id="cust-prev" class="text-sm font-bold text-emerald-700"></span></div>
+    </div>
+    <div>
+      <div class="bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl flex items-center justify-between text-xs text-emerald-900 mb-3"><span class="font-semibold">🛡 Auto-Merge Guard: Active</span><span id="guard-count" class="text-[11px] font-bold text-emerald-700"></span></div>
+      <div class="flex justify-between text-[11px] font-bold text-slate-400 uppercase px-1 mb-2"><span>Saaman</span><span>Raqam</span></div>
+      <div id="items-list" class="space-y-2"></div>
+    </div>
+    <div class="bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-300 p-3.5 rounded-2xl flex items-center justify-between">
+      <div><span class="text-xs font-extrabold text-emerald-950 uppercase block">KUL RASHI / NET TOTAL</span><span id="tax-subtext" class="text-[10px] text-emerald-700"></span></div>
+      <span id="total-amount" class="font-num text-3xl font-extrabold text-emerald-900"></span>
+    </div>
+    <div class="bg-slate-100 p-2.5 rounded-2xl flex items-center justify-between text-xs gap-2">
+      <span class="truncate text-slate-600" onclick="editUpi()">📲 UPI: <b id="upi-text"></b> ✎</span>
+      <button onclick="copyPay()" class="px-2.5 py-1 bg-white text-slate-700 font-semibold rounded-lg border border-slate-200 text-xs shrink-0">📋 Pay link</button>
+    </div>
+    <button onclick="openWA()" class="w-full py-4 rounded-2xl bg-[#25D366] text-white font-extrabold text-base shadow-lg flex items-center justify-center gap-2 active:scale-95">➤ <span id="wa-cta">WhatsApp Par Bill Bhejo</span></button>
+    <div class="grid grid-cols-3 gap-2">
+      <button onclick="finalize('cash')" class="py-3 rounded-2xl bg-emerald-800 text-white font-bold text-xs active:scale-95">💵 Paisa Aaya (Cash)</button>
+      <button onclick="finalize('udhar')" class="py-3 rounded-2xl bg-orange-600 text-white font-bold text-xs active:scale-95">📙 Udhar Me Likho</button>
+      <button onclick="clearBill()" class="py-3 rounded-2xl bg-slate-200 text-slate-700 font-bold text-xs active:scale-95">🗑 Bill Hatayein</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="flex items-center justify-between mb-3"><h4 class="font-bold text-slate-700 uppercase text-[11px]">Dukaan Ka Hisab-Kitab</h4><span class="text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded text-[10px]">Aaj Ka Din</span></div>
+    <div class="grid grid-cols-3 gap-2 text-center">
+      <div class="bg-emerald-50 p-2.5 rounded-2xl border border-emerald-100"><span class="text-[10px] text-emerald-700 font-bold block">Total Bikri</span><span id="sum-sales" class="font-num text-lg font-bold text-emerald-900"></span></div>
+      <div class="bg-amber-50 p-2.5 rounded-2xl border border-amber-100"><span class="text-[10px] text-amber-700 font-bold block">Udhar Baaki</span><span id="sum-udhar" class="font-num text-lg font-bold text-amber-900"></span></div>
+      <div class="bg-slate-100 p-2.5 rounded-2xl border border-slate-200"><span class="text-[10px] text-slate-600 font-bold block">Active Bills</span><span id="sum-bills" class="font-num text-lg font-bold text-slate-800"></span></div>
+    </div>
+  </section>
+</main>
+
+<main id="v-khata" class="hidden flex-1 pb-28 px-4 pt-3 space-y-3"></main>
+<main id="v-bikri" class="hidden flex-1 pb-28 px-4 pt-3 space-y-3"></main>
+
+<nav class="fixed bottom-0 left-0 right-0 max-w-[420px] mx-auto bg-white border-t border-slate-200 py-1.5 px-3 flex justify-between items-center z-40 shadow-lg" style="padding-bottom:calc(.375rem + env(safe-area-inset-bottom,0px))">
+  <button id="nav-khata" class="nb" onclick="go('khata')"><span class="text-xl">📒</span>Khata</button>
+  <button class="nb" onclick="photoScan()"><span class="text-xl">📷</span>Photo Scan</button>
+  <button onclick="toggleVoiceRecording()" class="-mt-7 w-14 h-14 rounded-full bg-emerald-700 text-white flex flex-col items-center justify-center shadow-xl border-4 border-white active:scale-95"><span class="text-xl">🎤</span><span class="text-[8px] font-extrabold">BOL KAR</span></button>
+  <button id="nav-bikri" class="nb" onclick="go('bikri')"><span class="text-xl">📈</span>Bikri Hisab</button>
+  <button id="nav-dukaan" class="nb on" onclick="go('dukaan')"><span class="text-xl">🏪</span>Dukaan</button>
+</nav>
+
+<input id="photo-in" type="file" accept="image/*" class="hidden" onchange="scanFile(this.files[0]);this.value=''">
+<div id="scan-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+  <div class="w-full max-w-[380px] bg-white rounded-3xl shadow-2xl p-4 space-y-3 text-xs text-slate-700">
+    <h3 class="font-extrabold text-sm text-slate-900">📷 Photo Scan setup (sirf ek baar)</h3>
+    <p>Haath se likhe ya chhape bill ki photo padhne ke liye server par ek free Google Gemini key chahiye. Key server ki <b>.env</b> file me rehti hai, phone me nahi.</p>
+    <ol class="list-decimal pl-4 space-y-1"><li><b>aistudio.google.com</b> kholein, Google se login karein</li><li><b>Get API key → Create API key</b> dabayein</li><li>Key ko <b>.env</b> file me <b>GEMINI_API_KEY</b> ke aage daalein</li><li>Server restart karein: <b>npm start</b></li></ol>
+    <p class="text-[10px] text-slate-400">⚠️ Photo Google ko bheji jaati hai. Free plan me Google ise apne sudhaar ke liye use kar sakta hai, isliye private ya ID wali photo na lein.</p>
+    <div class="grid grid-cols-2 gap-2"><button onclick="saveKey()" class="py-2.5 rounded-xl bg-emerald-700 text-white font-bold">Key check karein</button><button onclick="closeScan()" class="py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold">Baad me</button></div>
+  </div>
+</div>
+
+<div id="merge-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+  <div class="w-full max-w-[380px] bg-white rounded-3xl shadow-2xl p-4 border border-emerald-200 space-y-4">
+    <div class="flex items-center gap-3"><div class="w-11 h-11 rounded-2xl bg-amber-100 flex items-center justify-center text-xl shrink-0">🔀</div>
+      <div><h3 class="font-extrabold text-sm text-slate-900">Same Grahak Found! Auto-Merge?</h3><p class="text-[11px] text-slate-500">Pehle se maujood bill me saaman jodein</p></div></div>
+    <div class="bg-slate-50 rounded-2xl p-3 border border-slate-200 space-y-2 text-xs">
+      <div class="flex justify-between pb-2 border-b border-slate-200"><span class="text-slate-500">Grahak:</span><b id="mg-name" class="text-slate-900"></b></div>
+      <div class="flex justify-between text-slate-600"><span>Pehle ka Total Bill:</span><b id="mg-prev"></b></div>
+      <div class="flex justify-between gap-2 bg-emerald-50 p-2 rounded-xl border border-emerald-200 text-emerald-950 font-semibold"><span class="shrink-0">+ Naya Saaman:</span><b id="mg-in" class="text-emerald-800 text-right"></b></div>
+      <div class="flex justify-between pt-1 font-bold text-sm text-slate-900"><span>Naya Kul Bill:</span><b id="mg-new" class="font-num text-lg text-emerald-700"></b></div>
+    </div>
+    <div class="space-y-2">
+      <button onclick="confirmMerge()" class="w-full py-3.5 rounded-2xl bg-emerald-700 text-white font-extrabold text-xs active:scale-95">✔ Haan, Bill Me Jodein (Merge)</button>
+      <div class="grid grid-cols-2 gap-2"><button onclick="newSeparate()" class="py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-[11px]">📄 Naya Alag Bill</button><button onclick="closeMerge()" class="py-2.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-[11px]">✕ Radd Karein</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="wa-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center">
+  <div class="w-full max-w-[420px] h-full bg-[#E5DDD5] flex flex-col shadow-2xl">
+    <div class="bg-[#075E54] text-white px-3 py-2.5 flex items-center gap-2">
+      <button onclick="closeWA()" class="p-1 text-xl">←</button>
+      <div id="wa-av" class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-900 font-bold flex items-center justify-center text-sm"></div>
+      <div><h3 id="wa-name" class="font-bold text-sm"></h3><p id="wa-ph" class="text-[11px] text-emerald-200"></p></div>
+    </div>
+    <div class="flex-1 wa-bg p-3 overflow-y-auto space-y-3">
+      <div class="bg-[#FFF8C5] text-[#6E5A00] p-2 rounded-xl text-[10px] text-center">Ye bill ka preview hai. Hara button dabate hi asli WhatsApp khulega.</div>
+      <div class="flex justify-end"><div id="wa-bubble" class="bg-[#DCF8C6] rounded-2xl rounded-tr-none p-3 max-w-[88%] shadow-md text-slate-800 text-xs whitespace-pre-line"></div></div>
+    </div>
+    <div class="bg-slate-100 p-3"><button onclick="sendWA()" class="w-full py-3.5 rounded-2xl bg-[#25D366] text-white font-extrabold">➤ WhatsApp Kholein aur Bhejein</button></div>
+  </div>
+</div>
+
+<div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 max-w-[90%] bg-slate-900 text-white text-xs font-semibold py-2 px-4 rounded-full shadow-2xl opacity-0 transition-opacity pointer-events-none z-[60] text-center"></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap=s=>s.replace(/(^|\s)([a-z\u0900-\u097f])/g,(m,a,b)=>a+b.toUpperCase());
+const today=t=>new Date(t).toDateString()===new Date().toDateString();
+/* Saved data (khata, bills, entries) server ke database me rehta hai.
+   Sirf khule (draft) bills is phone me rehte hain, taki page band karne par bhi na jayein. */
+let S={shop:'Meri Dukaan',upi:'yourshop@upi',lang:'hi-IN',cust:{},sales:[],exp:[],price:{},no:1,bills:{},act:null,scan:false};
+const LS='laxmi-draft-v3';
+try{const x=JSON.parse(localStorage.getItem(LS));if(x){S.lang=x.lang||'hi-IN';S.bills=x.bills||{};S.act=x.act||null}}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify({lang:S.lang,bills:S.bills,act:S.act}))}catch(e){}};
+async function api(p,body){const r=await fetch('/api/'+p,{method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||('Server error '+r.status));return d}
+async function sync(){const d=await api('state');S.shop=d.shop.name;S.upi=d.shop.upi;S.cust=d.customers;S.price=d.price;S.sales=d.sales;S.exp=d.exp;S.no=d.nextNo;S.scan=!!d.scan;render()}
+
+/* ---------- sound / speech / toast ---------- */
+function tone(f,type,d){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
+function say(t){try{if(!('speechSynthesis' in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='hi-IN';u.rate=.95;speechSynthesis.speak(u)}catch(e){}}
+let tt;function showToast(m){const t=$('toast');t.textContent=m;t.classList.replace('opacity-0','opacity-100');clearTimeout(tt);tt=setTimeout(()=>t.classList.replace('opacity-100','opacity-0'),3200)}
+
+/* ---------- voice text padhna ab server par hota hai (parser.js) ---------- */
+const DEV='०१२३४५६७८९';
+function norm(t){return t.toLowerCase().replace(/[०-९]/g,d=>DEV.indexOf(d)).replace(/₹/g,' ')}
+function phoneFrom(t){let d=t.replace(/\D/g,'');if(d.length===12&&d.startsWith('91'))d=d.slice(2);else if(d.length===11&&d[0]==='0')d=d.slice(1);return /^[6-9]\d{9}$/.test(d)?d:null}
+
+/* ---------- actions ---------- */
+const B=()=>S.bills[S.act]||null;
+const billTotal=b=>b?b.items.reduce((t,i)=>t+i.total,0):0;
+const curTotal=()=>billTotal(B());
+const ini=n=>n.replace(/\(.*\)/,'').trim().split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const custKeys=()=>[...new Set([...Object.keys(S.cust),...Object.values(S.bills).map(b=>b.ck).filter(Boolean)])];
+const nameOf=k=>S.cust[k]?S.cust[k].n:(Object.values(S.bills).find(b=>b.ck===k)||{n:cap(k)}).n.replace(/\s*\(.*\)$/,'');
+let pendingMerge=null;
+async function run(raw){raw=(raw||'').trim();if(!raw)return;$('transcript-text').textContent='“'+raw+'”';let u,ok=true;
+ try{u=await api('parse',{text:raw})}catch(e){return showToast('Server se baat nahi hui: '+e.message)}
+ try{
+  if(u.k==='ph'){const r=await api('customers/phone',{name:u.c.n,phone:u.p});await sync();showToast(`📱 ${r.name} ka number save ho gaya`)}
+  else if(u.k==='exp'){await api('expenses',{label:u.label,amount:u.amt});await sync();showToast(`🧾 Kharcha ${inr(u.amt)} darj (${u.label})`)}
+  else if(u.k==='pay'){const r=await api('payments',{customer:u.c.n,amount:u.amt});await sync();tone(900,'sine',.25);showToast(r.message)}
+  else if(u.k==='sum')go('bikri');
+  else if(u.k==='dues')go('khata');
+  else if(u.k==='bal'){const c=S.cust[u.c.k];showToast(c?`📒 ${c.n}: ${inr(c.b)} baaki`:`“${u.c.n}” naam ka khata nahi mila`)}
+  else if(u.k==='bill')addToBills(u);
+  else{ok=false;showToast(u.m||'Samajh nahi aaya, dobara boliye 🙏')}
+ }catch(e){ok=false;showToast(e.message)}
+ const b=$('ok-badge');b.textContent=ok?'Sahi Pehchana ✓':'Samajh nahi aaya';b.className='text-[10px] font-bold px-2 py-0.5 rounded-full '+(ok?'bg-emerald-100 text-emerald-800':'bg-red-100 text-red-700');
+ save();render()}
+async function finalize(mode){const b=B();if(!b||!b.items.length)return showToast('Pehle saaman jodein: mic dabakar boliye');
+ if(mode==='udhar'&&!b.ck)return showToast('Udhar ke liye grahak ka naam chahiye: “+ Naya Grahak” dabayein ya naam bolein');
+ const nm=b.n.replace(/\s*\(.*\)$/,'');
+ let r;try{r=await api('sales',{customer:b.ck?nm:null,mode,bill_type:b.type,items:b.items.map(i=>({name:i.n,qty:i.q,unit:i.u,total:i.total}))})}
+ catch(e){return showToast(e.message)}
+ delete S.bills[S.act];S.act=Object.keys(S.bills)[0]||null;save();await sync();
+ if(mode==='cash'){tone(523,'triangle',.2);showToast(`💵 ${inr(r.total)} cash jama · Bill #${String(r.id).padStart(4,'0')}`)}
+ else showToast(`📙 ${nm} ke khate me ${inr(r.total)} udhar likha`)}
+function clearBill(){const b=B();if(!b)return showToast('Koi bill nahi hai');delete S.bills[S.act];S.act=Object.keys(S.bills)[0]||null;save();render();showToast(`🗑 ${b.n} ka bill hata diya`)}
+function addToBills(u){const named=!!u.c,act=B();
+ if(!named&&act){act.items.push(...u.items);if(u.credit)act.credit=true;go('dukaan');return showToast(`🧾 ${u.items.length} saaman ${act.n} ke bill me jude`)}
+ const key=named?u.c.k:'_walkin',ex=S.bills[key];
+ if(named&&ex&&ex.items.length){pendingMerge={key,items:u.items,credit:u.credit};return openMerge()}
+ const b=ex||(S.bills[key]={ck:named?u.c.k:null,n:named?u.c.n:'Cash grahak',items:[],type:'pakka',credit:false});
+ b.items.push(...u.items);if(u.credit)b.credit=true;S.act=key;go('dukaan');showToast(`🧾 ${b.n}: ${u.items.length} saaman bill me jude`)}
+function openMerge(){const m=pendingMerge,b=S.bills[m.key],prev=billTotal(b),add=m.items.reduce((t,i)=>t+i.total,0);
+ $('mg-name').textContent=b.n;$('mg-prev').textContent=inr(prev);$('mg-in').textContent=m.items.map(i=>`${i.n} (${inr(i.total)})`).join(', ');$('mg-new').textContent=inr(prev+add);
+ $('merge-modal').classList.replace('hidden','flex');tone(520,'sine',.15);const bd=$('ok-badge');bd.textContent='Same grahak mila';bd.className='text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800'}
+function closeMerge(){$('merge-modal').classList.replace('flex','hidden');pendingMerge=null}
+function confirmMerge(){const m=pendingMerge;if(!m)return;const b=S.bills[m.key];b.items.push(...m.items);if(m.credit)b.credit=true;S.act=m.key;closeMerge();save();go('dukaan');tone(880,'sine',.3);showToast(`✅ ${b.n} ke bill me saaman jod diye`)}
+function newSeparate(){const m=pendingMerge;if(!m)return;const base=S.bills[m.key];let n=2,k;do{k=m.key+'#'+n;n++}while(S.bills[k]);
+ S.bills[k]={ck:base.ck,n:`${base.n.replace(/\s*\(.*\)$/,'')} (Bill ${n-1})`,items:m.items,type:base.type,credit:m.credit};S.act=k;closeMerge();save();go('dukaan');showToast('📄 Naya alag bill ban gaya')}
+function newCustomer(){const v=prompt('Naye grahak ka naam:');if(!v||!v.trim())return;const name=cap(v.trim().toLowerCase().slice(0,30)),k=name.toLowerCase();
+ if(!S.bills[k])S.bills[k]={ck:k,n:name,items:[],type:'pakka',credit:false};S.act=k;save();go('dukaan');showToast(`${name} ka bill khul gaya. Ab saaman boliye 🎤`)}
+function setBillType(t){const b=B();if(!b)return showToast('Pehle bill banayein');b.type=t;save();render()}
+function shortcut(i){const p=['Ramesh Kumar ko 450 ka cotton handloom jodo','Anita Sharma ko 850 ka silk dupatta jodo','Suresh Verma ko 1200 ka cotton kurta set jodo','Ramesh Kumar ne 500 diye','Aaj ki bikri kitni hai'];run(p[i])}
+function sendText(){const i=$('say-input');run(i.value);i.value=''}
+async function editShop(){const v=prompt('Dukaan ka naam:',S.shop);if(v&&v.trim()){try{await api('shop',{name:v.trim(),upi:S.upi});await sync();showToast('✅ Dukaan ka naam server par save ho gaya')}catch(e){showToast(e.message)}}}
+async function editUpi(){const v=prompt('Aapki UPI ID (jaise naam@upi):',S.upi);if(v&&/^[\w.\-]{2,}@[\w]{2,}$/.test(v.trim())){try{await api('shop',{name:S.shop,upi:v.trim()});await sync();showToast('✅ UPI ID save ho gayi')}catch(e){showToast(e.message)}}else if(v)showToast('UPI ID sahi nahi lagi')}
+function copyPay(){const tot=curTotal();if(!tot)return showToast('Pehle bill banayein');if(S.upi==='yourshop@upi')return showToast('Pehle apni UPI ID likhein (✎ dabayein)');
+ const l=`upi://pay?pa=${S.upi}&pn=${encodeURIComponent(S.shop)}&am=${tot}&cu=INR`;
+ try{navigator.clipboard.writeText(l).then(()=>showToast('📋 UPI pay link copy ho gaya')).catch(()=>prompt('Link copy karein:',l))}catch(e){prompt('Link copy karein:',l)}}
+async function pickContact(){const b=B();if(!b||!b.ck)return;try{const r=await navigator.contacts.select(['tel'],{multiple:false});const p=r[0]&&(r[0].tel||[]).map(phoneFrom).find(Boolean);if(!p)return showToast('Number nahi mila');await api('customers/phone',{name:nameOf(b.ck),phone:p});await sync();showToast('📱 Number save ho gaya')}catch(e){}}
+
+/* ---------- Photo Scan (Gemini vision, key stays on this phone) ---------- */
+function photoScan(){if(!S.scan){$('scan-modal').classList.replace('hidden','flex');return}$('photo-in').click()}
+function closeScan(){$('scan-modal').classList.replace('flex','hidden')}
+function removeKey(){closeScan()}
+async function saveKey(){try{await sync();closeScan();if(S.scan){showToast('✅ Server par key mil gayi. Ab photo lein');setTimeout(()=>$('photo-in').click(),400)}else showToast('Key abhi server par nahi hai. .env me GEMINI_API_KEY daalein')}catch(e){showToast(e.message)}}
+function toJpeg(file){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const r=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.82).split(',')[1])};im.onerror=()=>rej(new Error('img'));im.src=u})}
+async function scanFile(f){if(!f)return;showToast('📷 Photo padh raha hoon…');
+ try{const b64=await toJpeg(f);const d=await api('scan',{image:b64});applyScan(d)}
+ catch(e){showToast(e.message||'Photo scan nahi chala: internet check karein')}}
+function applyScan(d){const items=(d.items||[]).map(i=>({n:cap(String(i.name||'').toLowerCase().replace(/[^a-z\u0900-\u097f0-9\s.\-]/g,' ').replace(/\s+/g,' ').trim().slice(0,40)),q:+i.qty>0?+i.qty:1,u:String(i.unit||'pc').toLowerCase().replace(/[^a-z\u0900-\u097f]/g,'').slice(0,10)||'pc',total:+i.total})).filter(i=>i.n&&isFinite(i.total)&&i.total>0);
+ if(!items.length)return showToast('Photo me saaman nahi mila. Saaf aur seedhi photo lein');
+ let c=null;const cn=String(d.customer||'').toLowerCase().replace(/[^a-z\u0900-\u097f\s]/g,' ').replace(/\s+/g,' ').trim().slice(0,30);
+ if(cn){const k=custKeys().find(k=>k===cn||k.split(' ')[0]===cn.split(' ')[0]);c=k?{k,n:nameOf(k)}:{k:cn,n:cap(cn)}}
+ $('transcript-text').textContent='📷 Photo se padha: '+items.map(i=>`${i.n} ${inr(i.total)}`).join(', ');
+ addToBills({c,items,credit:false});save();render();showToast(`📷 ${items.length} saaman mile. Check karke galat ko ✕ se hata dein`)}
+
+/* ---------- WhatsApp (wa.me link, no API keys) ---------- */
+const waLink=(ph,t)=>'https://wa.me/'+(ph||'')+'?text='+encodeURIComponent(t);
+function billMsg(){const b=B(),c=b.ck&&S.cust[b.ck],pk=b.type==='pakka',tot=billTotal(b);
+ return `🧾 *${S.shop}* – ${pk?'Pakka Bill':'Parcha'}\n${b.ck?`Namaste *${nameOf(b.ck)} ji*! 🙏`:'Namaste! 🙏'}\n`+b.items.map(i=>`• ${i.n} (${i.q} ${i.u}) – ${inr(i.total)}`).join('\n')+`\n*Kul Rashi: ${inr(tot)}*${pk?' (5% GST shamil)':''}${c&&c.b>0?`\nPichla baaki: ${inr(c.b)}`:''}\nUPI: ${S.upi}\nDhanyavaad! 🙏`}
+function openWA(){const b=B();if(!b||!b.items.length)return showToast('Pehle bill me saaman jodein: mic dabakar boliye');const c=b.ck&&S.cust[b.ck];
+ $('wa-name').textContent=b.n;$('wa-ph').textContent=c&&c.ph?'+91 '+c.ph.slice(2):'Number nahi: WhatsApp me contact chunein';
+ $('wa-av').textContent=ini(b.n)||'👤';$('wa-bubble').textContent=billMsg().replace(/\*/g,'');$('wa-modal').classList.replace('hidden','flex')}
+const closeWA=()=>$('wa-modal').classList.replace('flex','hidden');
+function sendWA(){const b=B();if(!b)return;const c=b.ck&&S.cust[b.ck];window.open(waLink(c&&c.ph,billMsg()),'_blank','noopener');closeWA();showToast('WhatsApp khul raha hai…')}
+function remind(k){const c=S.cust[k];if(!c||c.b<=0)return;window.open(waLink(c.ph,`Namaste ${c.n} ji! 🙏 ${S.shop} me aapka ${inr(c.b)} baaki hai. Suvidha se bhej dijiye.\nUPI: ${S.upi}`),'_blank','noopener')}
+
+/* ---------- voice ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,isRec=false;
+function micUI(on){const b=$('mic-btn');b.classList.toggle('from-red-600',on);b.classList.toggle('to-rose-800',on);b.classList.toggle('from-emerald-600',!on);b.classList.toggle('to-teal-800',!on);$('mic-label').textContent=on?'SUN RAHE…':'BOLIYE'}
+function toggleVoiceRecording(){go('dukaan');
+ if(!SR){showToast('Is browser me mic nahi chalta. Neeche likh kar bhejein (Chrome me mic chalega)');return $('say-input').focus()}
+ if(isRec)return rec.stop();
+ rec=new SR();rec.lang=S.lang;rec.interimResults=true;rec.continuous=false;
+ rec.onstart=()=>{isRec=true;micUI(true);tone(440,'sine',.15)};
+ rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;$('transcript-text').textContent='“'+t+'”';if(e.results[e.results.length-1].isFinal)run(t)};
+ rec.onerror=e=>showToast(e.error==='not-allowed'||e.error==='service-not-allowed'?'Mic ki ijazat dein (ya page seedha naye tab me kholein)':'Mic error: '+e.error);
+ rec.onend=()=>{isRec=false;micUI(false)};
+ try{rec.start()}catch(e){}}
+function toggleLang(){S.lang=S.lang==='hi-IN'?'en-IN':'hi-IN';$('lang-label').textContent=S.lang==='hi-IN'?'हिंदी':'English';save();showToast(S.lang==='hi-IN'?'Mic ab Hindi/Hinglish sunega':'Mic ab English sunega')}
+function speakBill(){const b=B();if(!b||!b.items.length)return showToast('Abhi koi bill nahi hai');say(`${b.n} ke bill me ${b.items.map(i=>i.q+' '+i.u+' '+i.n).join(', ')}. Kul rashi ${Math.round(billTotal(b))} rupaye.`);showToast('🔊 Bill bol kar sunaya ja raha hai')}
+function soundbox(){const l=S.sales.find(s=>s.kind==='jama'||(s.kind==='sale'&&s.mode==='cash'));if(!l)return showToast('Abhi koi paisa nahi aaya');tone(587,'sine',.2);setTimeout(()=>tone(880,'sine',.4),150);say(`${Math.round(l.total)} rupaye prapt hue`);showToast(`🔊 ${inr(l.total)} prapt hue (${l.c})`)}
+
+/* ---------- screens ---------- */
+function go(v){for(const x of['dukaan','khata','bikri']){$('v-'+x).classList.toggle('hidden',x!==v);$('nav-'+x).classList.toggle('on',x===v)}render();window.scrollTo(0,0)}
+function pills(){const ks=Object.keys(S.bills);$('pills').innerHTML=ks.length?ks.map(k=>{const b=S.bills[k],on=k===S.act;return `<button data-bk="${esc(k)}" class="flex items-center gap-2 py-1.5 px-3 rounded-2xl border shrink-0 ${on?'bg-emerald-800 text-white border-emerald-900 shadow-sm':'bg-white text-slate-800 border-slate-200'}"><span class="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${on?'bg-emerald-900':'bg-emerald-100 text-emerald-800'}">${esc(ini(b.n)||'👤')}</span><span class="text-left"><b class="text-xs block leading-none">${esc(b.n.split(' ')[0])}</b><span class="text-[10px] ${on?'text-emerald-200':'text-slate-500'}">${inr(billTotal(b))}</span></span></button>`}).join(''):'<span class="text-xs text-slate-400 px-1 py-2">Koi active bill nahi. Bolkar saaman jodein ya “+ Naya Grahak” dabayein.</span>'}
+function render(){const b=B(),c=b&&b.ck?S.cust[b.ck]:null,pk=!b||b.type==='pakka',tot=billTotal(b),it=b?b.items:[];
+ $('shop-name').textContent=S.shop+' ✎';pills();
+ $('tab-pakka').className='flex-1 py-2.5 rounded-xl '+(pk?'bg-emerald-700 text-white shadow-sm':'text-slate-700');
+ $('tab-kaccha').className='flex-1 py-2.5 rounded-xl '+(!pk?'bg-amber-600 text-white shadow-sm':'text-slate-700');
+ $('bill-title').textContent=pk?'Pakka Bill (पक्का बिल)':'Kaccha Parcha (कच्चा पर्चा)';
+ $('bill-no').textContent=`Draft • ${pk?'5% GST shamil':'Bina tax'} • Agla No: #${String(S.no).padStart(4,'0')}`;
+ $('tax-badge').textContent=pk?'GST VALID ✓':'KACCHA PARCHA';$('tax-badge').className='text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase '+(pk?'bg-emerald-100 text-emerald-800':'bg-amber-100 text-amber-900');
+ $('bill-time').textContent='Aaj '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+ $('cust-av').textContent=b?(ini(b.n)||'👤'):'👤';$('cust-name').textContent=b?b.n:'Koi bill nahi';
+ $('cust-tag').textContent=!b?'—':b.ck?(c?'Purane Grahak':'Naya Grahak'):'Walk-in';
+ $('cust-ph').textContent=c&&c.ph?'+91 '+c.ph.slice(2):'Number nahi hai';$('cust-prev').textContent=c&&c.b>0?inr(c.b)+' baaki':'₹0 (Chukta)';
+ $('pick-btn').classList.toggle('hidden',!(navigator.contacts&&navigator.contacts.select)||!b||!b.ck||!!(c&&c.ph));
+ $('guard-count').textContent=`${it.length} Saaman Added`;
+ $('items-list').innerHTML=it.length?it.map((i,x)=>`<div class="row"><div class="flex items-center gap-2 min-w-0"><span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center justify-center shrink-0">${x+1}</span><div class="min-w-0"><span class="text-sm font-semibold text-slate-800 block truncate">${esc(i.n)}</span><span class="text-[11px] text-slate-500">${i.q} ${esc(i.u)} @ ${inr(i.total/i.q)}</span></div></div><div class="flex items-center gap-2 shrink-0"><span class="font-num text-lg font-bold text-slate-900">${inr(i.total)}</span><button data-rm="${x}" class="text-slate-400 px-1">✕</button></div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-4">Abhi koi saaman nahi. Mic dabakar boliye 🎤</div>';
+ $('total-amount').textContent=inr(tot);$('tax-subtext').textContent=pk?`GST (5%) shamil: ${inr(tot-tot/1.05)}`:'Bina tax dukaan parcha';
+ $('upi-text').textContent=S.upi;$('wa-cta').textContent='WhatsApp Par Bill Bhejo'+(c&&c.ph?` (+91 ${c.ph.slice(2,7)}…)`:'');
+ $('sum-sales').textContent=inr(S.sales.filter(s=>s.kind==='sale'&&today(s.t)).reduce((t,s)=>t+s.total,0));
+ $('sum-udhar').textContent=inr(Object.values(S.cust).reduce((t,x)=>t+x.b,0));
+ $('sum-bills').textContent=Object.keys(S.bills).length+' Grahak';
+ const ks=Object.entries(S.cust).sort((a,b)=>b[1].b-a[1].b);
+ $('v-khata').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📒 Khata (Udhar)</h2><div class="card py-3"><span class="text-xs text-slate-500">Kul baaki</span><div class="font-num text-3xl text-amber-800">${inr(ks.reduce((t,[,x])=>t+x.b,0))}</div></div>`+(ks.length?ks.map(([k,x])=>`<div class="card py-3 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${esc(x.n)}</div><div class="text-[11px] text-slate-400">${x.ph?'+91 '+x.ph.slice(2):'Number nahi hai'}</div></div><div class="text-right shrink-0"><div class="font-num text-xl ${x.b>0?'text-amber-700':'text-emerald-700'}">${x.b>0?inr(x.b):'Chukta'}</div>${x.b>0?`<button data-rem="${esc(k)}" class="text-[11px] font-bold text-emerald-700 underline">🔔 Yaad dilao</button>`:''}</div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-8">Abhi koi khata nahi. Bill banakar “Udhar Me Likho” dabayein.</div>');
+ const td=S.sales.filter(s=>today(s.t)),sale=td.filter(s=>s.kind==='sale'),sum=f=>sale.filter(f).reduce((t,s)=>t+s.total,0),jama=td.filter(s=>s.kind==='jama').reduce((t,s)=>t+s.total,0),kh=S.exp.filter(e=>today(e.t)).reduce((t,e)=>t+e.amt,0);
+ const ev=[...S.sales.map(s=>({t:s.t,a:s.c,b:s.kind==='jama'?'Jama (paisa mile)':`${s.mode==='udhar'?'Udhar':'Cash'} bikri · #${s.id}`,v:s.total,g:s.kind==='jama'||s.mode==='cash'})),...S.exp.map(e=>({t:e.t,a:e.label,b:'Kharcha',v:-e.amt,g:false}))].sort((a,b)=>b.t-a.t).slice(0,30);
+ $('v-bikri').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📈 Bikri Hisab (Aaj)</h2><div class="grid grid-cols-2 gap-2 text-center">${[['Total bikri',sum(()=>true),'emerald'],['Cash bikri',sum(s=>s.mode==='cash'),'emerald'],['Udhar bikri',sum(s=>s.mode==='udhar'),'amber'],['Udhar wapas',jama,'blue']].map(([l,v,c])=>`<div class="bg-${c}-50 border border-${c}-100 rounded-2xl p-3"><div class="text-[10px] font-bold text-${c}-700">${l}</div><div class="font-num text-2xl text-${c}-900">${inr(v)}</div></div>`).join('')}</div><div class="card py-3 text-xs text-slate-500">Kharcha aaj: <b class="text-slate-800">${inr(kh)}</b><br>Munafa ke liye kharid ka rate chahiye, wo abhi track nahi hota.</div><h3 class="font-bold text-sm text-slate-600 pt-1">Taaza entries</h3>`+(ev.length?ev.map(e=>`<div class="row"><div class="min-w-0"><div class="text-sm font-semibold truncate">${esc(e.a)}</div><div class="text-[10px] text-slate-400">${esc(e.b)} · ${new Date(e.t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div></div><span class="font-num text-lg ${e.g?'text-emerald-700':'text-slate-700'}">${e.v<0?'-':''}${inr(Math.abs(e.v))}</span></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-6">Abhi koi entry nahi.</div>')}
+$('pills').onclick=e=>{const b=e.target.closest('[data-bk]');if(b){S.act=b.dataset.bk;save();render()}};
+$('items-list').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){B().items.splice(+b.dataset.rm,1);save();render()}};
+$('v-khata').onclick=e=>{const b=e.target.closest('[data-rem]');if(b)remind(b.dataset.rem)};
+$('lang-label').textContent=S.lang==='hi-IN'?'हिंदी':'English';
+$('mic-note').textContent=SR?'Mic ready: Chrome me Hindi/Hinglish bolein. Ya likhkar bhejein.':'Is browser me mic nahi hai, likhkar bhejein.';
+render();
+sync().catch(e=>showToast('Server se data nahi aaya: '+e.message));
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
