@@ -6,7 +6,27 @@ let db = null;
 
 const now = () => new Date().toISOString();
 export const key = (s) => String(s).trim().toLowerCase().replace(/\s+/g, ' ');
-const name_ = (s) => String(s).trim().replace(/\s+/g, ' ').slice(0, 40);
+const clean = (s, max = 160) => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').slice(0, max);
+const name_ = (s) => clean(s, 40);
+
+// Columns added after v3. Old databases get them with "alter table".
+const SHOP_EXTRA = {
+  gst: 'text',
+  plot: 'text',
+  address: 'text',
+  city: 'text',
+  pincode: 'text',
+  phone: 'text',
+  alt_phone: 'text',
+  email: 'text',
+  owner: 'text',
+  phone_verified: 'integer not null default 0',
+  registered: 'integer not null default 0',
+  terms: 'text',
+};
+const BILL_EXTRA = { discount: 'real not null default 0', note: 'text' };
+
+const SHOP_FIELDS = ['name', 'upi', 'gst', 'plot', 'address', 'city', 'pincode', 'phone', 'alt_phone', 'email', 'owner', 'terms'];
 
 export function initDb(file, shopName, shopUpi) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -71,8 +91,17 @@ export function initDb(file, shopName, shopUpi) {
     );
     create index if not exists entries_created on entries (created_at);
   `);
+  ensureCols('shop', SHOP_EXTRA);
+  ensureCols('bills', BILL_EXTRA);
   db.prepare('insert or ignore into shop (id, name, upi) values (1, ?, ?)').run(shopName, shopUpi);
   return db;
+}
+
+function ensureCols(table, cols) {
+  const have = db.prepare(`pragma table_info(${table})`).all().map((c) => c.name);
+  for (const [col, def] of Object.entries(cols)) {
+    if (!have.includes(col)) db.exec(`alter table ${table} add column ${col} ${def}`);
+  }
 }
 
 function conn() {
@@ -100,14 +129,90 @@ export function setPhone(name, phone) {
   return { ...c, phone };
 }
 
-export function setShop({ name, upi }) {
-  const row = conn().prepare('select * from shop where id = 1').get();
-  const n = name != null ? name_(name) : row.name;
-  const u = upi != null ? String(upi).trim().slice(0, 60) : row.upi;
-  if (!n) throw new Error('Dukaan ka naam khali nahi ho sakta');
-  conn().prepare('update shop set name = ?, upi = ? where id = 1').run(n, u);
-  return { name: n, upi: u };
+// ---------- shop profile ----------
+
+export function getShop() {
+  const row = conn().prepare('select * from shop where id = 1').get() || {};
+  const out = { registered: 0, phone_verified: 0 };
+  for (const f of SHOP_FIELDS) out[f] = row[f] || '';
+  out.registered = Number(row.registered) || 0;
+  out.phone_verified = Number(row.phone_verified) || 0;
+  return out;
 }
+
+const PHONE_RE = /^[6-9]\d{9}$/;
+const GST_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
+
+export function saveShop(data, { complete = false } = {}) {
+  const cur = getShop();
+  const next = { ...cur };
+  for (const f of SHOP_FIELDS) {
+    if (data[f] !== undefined) next[f] = f === 'name' ? name_(data[f]) : f === 'upi' ? clean(data[f], 60) : clean(data[f]);
+  }
+  next.gst = next.gst.toUpperCase().replace(/\s+/g, '');
+  next.phone = next.phone.replace(/\D/g, '').slice(-10);
+  next.alt_phone = next.alt_phone.replace(/\D/g, '').slice(-10);
+  next.pincode = next.pincode.replace(/\D/g, '').slice(0, 6);
+
+  const bad = (field, msg) => Object.assign(new Error(msg), { field });
+  if (!next.name) throw bad('name', 'Dukaan ka naam khali nahi ho sakta');
+  if (next.upi && next.upi !== '' && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(next.upi)) {
+    throw bad('upi', 'UPI ID sahi nahi lagi (jaise naam@upi)');
+  }
+  if (next.gst && !GST_RE.test(next.gst)) throw bad('gst', 'GST number sahi nahi hai (15 characters, jaise 27ABCDE1234F1Z5)');
+  if (next.pincode && next.pincode.length !== 6) throw bad('pincode', 'Pincode 6 digit ka hota hai');
+  if (next.alt_phone && !PHONE_RE.test(next.alt_phone)) throw bad('alt_phone', 'Dusra number sahi nahi (10 digit)');
+  if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email)) throw bad('email', 'Email sahi nahi lagi');
+
+  if (complete) {
+    if (!PHONE_RE.test(next.phone)) throw bad('phone', 'Contact number sahi nahi (10 digit, 6-9 se shuru)');
+    if (!next.address) throw bad('address', 'Dukaan ka poora address likhein');
+    next.registered = 1;
+  }
+
+  conn()
+    .prepare(
+      `update shop set name=?, upi=?, gst=?, plot=?, address=?, city=?, pincode=?, phone=?, alt_phone=?, email=?, owner=?, terms=?, registered=?, phone_verified=? where id = 1`
+    )
+    .run(
+      next.name,
+      next.upi,
+      next.gst,
+      next.plot,
+      next.address,
+      next.city,
+      next.pincode,
+      next.phone,
+      next.alt_phone,
+      next.email,
+      next.owner,
+      next.terms,
+      next.registered ? 1 : 0,
+      next.phone_verified ? 1 : 0
+    );
+  return getShop();
+}
+
+export function setShop({ name, upi }) {
+  const s = saveShop({ ...(name != null ? { name } : {}), ...(upi != null ? { upi } : {}) });
+  return { name: s.name, upi: s.upi };
+}
+
+export function setPhoneVerified(phone) {
+  const s = getShop();
+  if (s.phone && s.phone === phone) {
+    conn().prepare('update shop set phone_verified = 1 where id = 1').run();
+  }
+  return getShop();
+}
+
+// Registration screen shows again after logout. Bills and khata stay safe.
+export function logoutShop() {
+  conn().prepare('update shop set registered = 0 where id = 1').run();
+  return getShop();
+}
+
+// ---------- bills ----------
 
 function learnItem(item) {
   const it = conn().prepare('select * from items where name_key = ?').get(key(item.name));
@@ -121,18 +226,22 @@ function learnItem(item) {
   conn().prepare('update items set price = ?, stock = ? where id = ?').run(rate, Number(it.stock) - Number(item.qty), it.id);
 }
 
-export function addSale({ customer, mode, billType, items }) {
+export function addSale({ customer, mode, billType, items, discount, note }) {
   if (!Array.isArray(items) || !items.length) throw new Error('Bill me koi saaman nahi hai');
-  const clean = [];
+  const clean_ = [];
   for (const raw of items) {
-    const name = name_(raw.name || '');
+    const nm = name_(raw.name || '');
     const qty = Number(raw.qty);
     const total = Number(raw.total);
-    if (!name) throw new Error('Saaman ka naam khali hai');
-    if (!(qty > 0) || !(total > 0)) throw new Error(`“${name}” ki quantity ya raqam sahi nahi`);
-    clean.push({ name, qty, unit: String(raw.unit || 'pc').slice(0, 12), total });
+    if (!nm) throw new Error('Saaman ka naam khali hai');
+    if (!(qty > 0) || !(total > 0)) throw new Error(`“${nm}” ki quantity ya raqam sahi nahi`);
+    clean_.push({ name: nm, qty, unit: String(raw.unit || 'pc').slice(0, 12), total });
   }
-  const total = clean.reduce((t, i) => t + i.total, 0);
+  const gross = clean_.reduce((t, i) => t + i.total, 0);
+  const disc = Number(discount) || 0;
+  if (disc < 0) throw new Error('Discount sahi nahi');
+  if (disc >= gross) throw new Error('Discount bill se zyada nahi ho sakta');
+  const total = Math.round((gross - disc) * 100) / 100;
   if (mode !== 'cash' && mode !== 'udhar') throw new Error('Bikri cash ya udhar honi chahiye');
   if (mode === 'udhar' && !customer) throw new Error('Udhar ke liye grahak ka naam chahiye');
 
@@ -140,11 +249,22 @@ export function addSale({ customer, mode, billType, items }) {
   try {
     const cust = customer ? ensureCustomer(customer) : null;
     const info = conn()
-      .prepare('insert into bills (customer_key, customer_name, mode, bill_type, total, created_at) values (?, ?, ?, ?, ?, ?)')
-      .run(cust ? cust.name_key : null, cust ? cust.name : 'Cash grahak', mode, billType === 'kaccha' ? 'kaccha' : 'pakka', total, now());
+      .prepare(
+        'insert into bills (customer_key, customer_name, mode, bill_type, total, created_at, discount, note) values (?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .run(
+        cust ? cust.name_key : null,
+        cust ? cust.name : 'Cash grahak',
+        mode,
+        billType === 'kaccha' ? 'kaccha' : 'pakka',
+        total,
+        now(),
+        disc,
+        clean(note, 200)
+      );
     const billId = Number(info.lastInsertRowid);
     const line = conn().prepare('insert into bill_items (bill_id, name, qty, unit, rate, total) values (?, ?, ?, ?, ?, ?)');
-    for (const it of clean) {
+    for (const it of clean_) {
       line.run(billId, it.name, it.qty, it.unit, it.total / it.qty, it.total);
       learnItem(it);
     }
@@ -152,11 +272,28 @@ export function addSale({ customer, mode, billType, items }) {
       conn().prepare('update customers set balance = balance + ? where id = ?').run(total, cust.id);
     }
     conn().exec('commit');
-    return { id: billId, total, customer: cust ? cust.name : null };
+    return { id: billId, total, gross, discount: disc, customer: cust ? cust.name : null };
   } catch (e) {
     conn().exec('rollback');
     throw e;
   }
+}
+
+export function getBill(id) {
+  const bill = conn().prepare('select * from bills where id = ?').get(Number(id));
+  if (!bill) return null;
+  const items = conn().prepare('select * from bill_items where bill_id = ? order by id asc').all(bill.id);
+  const customer = bill.customer_key
+    ? conn().prepare('select name, phone, balance from customers where name_key = ?').get(bill.customer_key) || null
+    : null;
+  return {
+    ...bill,
+    total: Number(bill.total),
+    discount: Number(bill.discount) || 0,
+    items: items.map((i) => ({ ...i, qty: Number(i.qty), rate: Number(i.rate), total: Number(i.total) })),
+    customer,
+    shop: getShop(),
+  };
 }
 
 export function addPayment({ customer, amount }) {
@@ -198,7 +335,7 @@ export function addExpense({ label, amount }) {
 
 export function getState() {
   const c = conn();
-  const shop = c.prepare('select name, upi from shop where id = 1').get();
+  const shop = getShop();
   const customers = c.prepare('select name, name_key, phone, balance from customers order by balance desc, name asc').all();
   const items = c.prepare('select name, name_key, price, stock from items order by name asc').all();
   const bills = c.prepare('select * from bills order by id desc limit 300').all();
@@ -227,8 +364,10 @@ export function getState() {
     kind: 'sale',
     mode: b.mode,
     c: b.customer_name,
+    ck: b.customer_key,
     type: b.bill_type,
     total: Number(b.total),
+    discount: Number(b.discount) || 0,
     items: linesByBill.get(b.id) || [],
   }));
   const jama = entries

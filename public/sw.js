@@ -1,4 +1,4 @@
-const CACHE = 'laxmi-shell-v1';
+const CACHE = 'laxmi-shell-v4';
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {

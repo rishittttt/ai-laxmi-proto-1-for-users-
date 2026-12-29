@@ -1,14 +1,16 @@
-# AI Laxmi – Dukaan App (v3)
+# AI Laxmi – Dukaan App (v4)
 
-Voice se bill, udhar khata aur bikri ka hisaab. Ab data phone me nahi, **server ke database** me rehta hai.
+Voice se bill, udhar khata, aur asli dukaan ka bill PDF me. Data server ke database me rehta hai.
 
-Same design as your HTML file, but now:
+Same design as your HTML file, but now with:
 
 - Backend: Node + Express (`server.js`)
 - Database: **SQLite** (`data/laxmi.db`) – free, no signup, no card
 - Brain: Hindi/Hinglish parser on the server (`parser.js`) – free, no AI key
-- Photo Scan: optional free Google Gemini key, kept on the server, not in the phone
-- Phone app: manifest + icons + service worker, so it installs on the home screen
+- **Registration page**: dukaan ka naam, GST, plot/shop no., poora address, mobile (OTP ke saath), UPI
+- **Bill PDF**: dukaan ka naam, GST, address, mobile, items, discount, GST breakup, total, amount in words
+- **Install on phone**: manifest + service worker, home screen icon
+- Photo Scan: optional free Google Gemini key, server par rehti hai
 
 ## What is free
 
@@ -18,7 +20,9 @@ Same design as your HTML file, but now:
 | Database | SQLite file | ₹0 |
 | Voice text | Browser speech (Chrome) | ₹0 |
 | Understanding | `parser.js` | ₹0 |
+| Bill PDF | `pdfkit` + Noto Devanagari font | ₹0 |
 | Photo Scan (optional) | Gemini free tier | ₹0 |
+| OTP SMS (optional) | SMS gateway | **paid** (carrier cost) |
 
 ## Run it now
 
@@ -29,24 +33,62 @@ cp .env.example .env     # optional, app defaults work
 npm start
 ```
 
-Open <http://localhost:3000>. On your phone: open `http://YOUR-PC-IP:3000` in Chrome.
+Open <http://localhost:3000>.
 
-## First 3 steps in the app
+Phone se kholna hai (same Wi-Fi):
 
-1. Tap the shop name (✎) and set your dukaan name.
-2. Tap UPI ✎ and set your UPI ID.
-3. Tap the mic and say: “Ramesh Kumar ko 450 ka cotton handloom jodo”.
+```bash
+HOST=0.0.0.0 PORT=3000 npm start
+```
 
-Each saved bill goes into the database. A draft bill stays on the phone until you save it.
+Server apne aap phone wala address print karega (jaise `http://192.168.1.5:3000`).
+
+## Pehli baar: registration page
+
+App kholne par ek hi baar registration page aata hai. Usme maangta hai:
+
+1. Dukaan ka naam, malik ka naam, GST number (na ho to khali)
+2. Plot / shop no., pincode, poora address, sheher
+3. UPI ID
+4. Mobile number (+ optional OTP verify), dusra number, email
+5. Bill ke neeche chhota note (terms)
+
+Sab save hone par hi app khulta hai. Settings (⚙️) se dobara badal sakte hain. **Logout** karne par registration page phir khulta hai; purana hisaab database me safe rehta hai.
+
+## OTP ke bare me sach
+
+SMS bhejne ke liye paid gateway chahiye (Sent, Twilio, Fast2SMS). Bina key ke app **computer mode** me chalta hai: OTP screen par hi dikh jaata hai, SMS nahi jaata. Ye kaam karta hai, par ye asli verification nahi hai.
+
+Asli SMS ke liye `.env` me daalein:
+
+```
+SENT_API_KEY=...
+SENT_PROJECT_ID=...
+```
+
+Phir OTP grahak ke phone par SMS se jayega.
+
+## Bill PDF
+
+Har saved bill ke saath:
+
+- Bikri Hisab → **📄** = PDF khulta hai (print / save)
+- Bikri Hisab → **➤** = WhatsApp. Phone me PDF attach ho kar share sheet khulti hai; computer par PDF download hoti hai aur WhatsApp ka message khulta hai (file attach karni padti hai)
+
+PDF me: dukaan ka naam, address, mobile (verified), GSTIN, proprietor, bill no., date/time, grahak ka naam + mobile, items (qty, rate, amount), sub total, discount, CGST/SGST breakup, grand total, amount in words, terms, "Thank you".
+
+Kaccha parcha = "PARCHA", bina GST.
+
+Draft bill par discount likh sakte hain (bill ke total ke neeche "Discount (₹)").
 
 ## What is in the database
 
 | Table | What it keeps |
 |---|---|
-| `shop` | dukaan ka naam, UPI |
+| `shop` | naam, GST, address, mobile, UPI, terms, registered flag |
 | `customers` | naam, mobile, udhar baaki |
 | `items` | saaman ka naam, rate, stock |
-| `bills` + `bill_items` | har pakka/kaccha bill |
+| `bills` + `bill_items` | har pakka/kaccha bill, discount ke saath |
 | `entries` | udhar wapas (jama) aur kharcha |
 
 Backup: copy `data/laxmi.db` to a safe place.
@@ -56,12 +98,17 @@ Backup: copy `data/laxmi.db` to a safe place.
 | Method | Path | Body |
 |---|---|---|
 | GET | `/api/state` | – |
+| POST | `/api/shop/register` | shop fields (name, gst, plot, address, city, pincode, phone, upi, ...) |
+| POST | `/api/shop` | edit shop fields |
+| POST | `/api/shop/logout` | – |
+| POST | `/api/otp/start` | `{phone}` |
+| POST | `/api/otp/verify` | `{phone, code}` |
+| GET | `/api/bills/:id/pdf` | – (PDF file) |
 | POST | `/api/parse` | `{text}` |
-| POST | `/api/sales` | `{customer, mode, bill_type, items:[{name,qty,unit,total}]}` |
+| POST | `/api/sales` | `{customer, mode, bill_type, items, discount}` |
 | POST | `/api/payments` | `{customer, amount}` |
 | POST | `/api/expenses` | `{label, amount}` |
 | POST | `/api/customers/phone` | `{name, phone}` |
-| POST | `/api/shop` | `{name, upi}` |
 | POST | `/api/scan` | `{image: base64}` |
 
 ## Optional: Photo Scan
@@ -69,15 +116,19 @@ Backup: copy `data/laxmi.db` to a safe place.
 1. Open <https://aistudio.google.com> and sign in with Google.
 2. Tap **Get API key → Create API key**.
 3. Put it in `.env`: `GEMINI_API_KEY=...`
-4. Restart the server. Photo Scan is now on.
+4. Restart the server.
 
-Free tier has daily limits. Photo goes to Google. Do not scan personal documents.
+## Install on the phone
+
+1. Phone me wahi address kholein jo computer par khulta hai.
+2. Android Chrome: ⋮ → **Install app** / **Add to Home screen**.
+3. iPhone Safari: Share (⬆) → **Add to Home Screen**.
+
+Install ke liye page `http` par hona chahiye (localhost ya Wi-Fi address). Hosting par `https` best hai.
 
 ## Put it online (free)
 
-1. Push the folder to GitHub (`.env` is ignored, `data/` is ignored).
+1. Push the folder to GitHub (`.env` and `data/` are ignored).
 2. On Render: **New → Web Service**, pick the repo, build `npm install`, start `npm start`.
 3. Add env vars: `SHOP_NAME`, `SHOP_UPI`, `GEMINI_API_KEY` (optional).
-4. **Important:** free Render has no permanent disk. To keep data, either use a Render disk (paid) or open **Shell/Terminal** and note that the SQLite file resets on deploy.
-
-For a permanent free database, the next step is a free Postgres account (Supabase or Neon). The tables in `db.js` map to it one-to-one. Tell me and I will switch the app to it.
+4. **Important:** free Render has no permanent disk, so `data/laxmi.db` resets on deploy. For a permanent free database, move to free Postgres (Supabase or Neon). Tell me and I will switch it.

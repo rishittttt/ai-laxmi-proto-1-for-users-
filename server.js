@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -10,11 +11,18 @@ import {
   addPayment,
   addExpense,
   setPhone,
+  saveShop,
+  getShop,
+  logoutShop,
+  setPhoneVerified,
+  getBill,
 } from './db.js';
+import { buildBillPdf } from './pdf.js';
 import { understand } from './parser.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || '127.0.0.1';
 const DB_FILE = process.env.DB_FILE || path.join(root, 'data', 'laxmi.db');
 
 initDb(DB_FILE, process.env.SHOP_NAME || 'Meri Dukaan', process.env.SHOP_UPI || 'yourshop@upi');
@@ -22,13 +30,21 @@ initDb(DB_FILE, process.env.SHOP_NAME || 'Meri Dukaan', process.env.SHOP_UPI || 
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '16mb' }));
-app.use(express.static(path.join(root, 'public'), { maxAge: '1h' }));
+app.use(
+  express.static(path.join(root, 'public'), {
+    maxAge: '1h',
+    setHeaders(res, file) {
+      // HTML aur service worker ko browser cache me na rakhein, warna update phone par nahi pahunchta.
+      if (/\.(html?|webmanifest)$/.test(file) || file.endsWith('sw.js')) res.setHeader('cache-control', 'no-cache');
+    },
+  })
+);
 
-const fail = (res, code, msg) => res.status(code).json({ error: msg });
+const fail = (res, code, msg, field) => res.status(code).json(field ? { error: msg, field } : { error: msg });
 const wrap = (fn) => (req, res) =>
   Promise.resolve(fn(req, res)).catch((e) => {
-    console.error(e);
-    fail(res, e.status || 400, e.message || 'Kuch gadbad ho gayi');
+    console.error(e.message || e);
+    fail(res, e.status || 400, e.message || 'Kuch gadbad ho gayi', e.field);
   });
 
 const failWith = (msg, status = 400) => Object.assign(new Error(msg), { status });
@@ -42,14 +58,111 @@ app.get(
 );
 
 // ---------- shop ----------
+const SHOP_KEYS = ['name', 'upi', 'gst', 'plot', 'address', 'city', 'pincode', 'phone', 'alt_phone', 'email', 'owner', 'terms'];
+const pickShop = (body) => {
+  const out = {};
+  for (const k of SHOP_KEYS) if (body && body[k] !== undefined) out[k] = body[k];
+  return out;
+};
+
+// Edit shop profile from inside the app.
 app.post(
   '/api/shop',
   wrap(async (req, res) => {
-    const { name, upi } = req.body || {};
-    if (upi != null && upi !== '' && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(String(upi).trim())) {
-      throw failWith('UPI ID sahi nahi lagi (jaise naam@upi)');
+    const b = req.body || {};
+    if (b.name != null || b.upi != null || !b.registered) {
+      if (b.upi != null && b.upi !== '' && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(String(b.upi).trim())) {
+        throw failWith('UPI ID sahi nahi lagi (jaise naam@upi)');
+      }
     }
-    res.json(setShop({ name, upi }));
+    res.json(saveShop(pickShop(b)));
+  })
+);
+
+// First-time registration (also opened again after logout).
+app.post(
+  '/api/shop/register',
+  wrap(async (req, res) => {
+    const b = pickShop(req.body || {});
+    const phone = String(b.phone || '').replace(/\D/g, '').slice(-10);
+    if (phone && verifiedPhones.get(phone) > Date.now()) b.phone_verified = 1;
+    res.json(saveShop(b, { complete: true }));
+  })
+);
+
+app.post(
+  '/api/shop/logout',
+  wrap(async (_req, res) => {
+    const shop = logoutShop();
+    res.json({ ok: true, shop });
+  })
+);
+
+// ---------- OTP for shop contact number ----------
+// Codes live in memory for 10 minutes. SMS goes out only if SENT_API_KEY and
+// SENT_PROJECT_ID are set. Without them the code is shown on screen (local mode).
+const otps = new Map();
+const verifiedPhones = new Map();
+
+async function sendSms(phone, code) {
+  const key = process.env.SENT_API_KEY;
+  const project = process.env.SENT_PROJECT_ID;
+  if (!key || !project) return false;
+  try {
+    const r = await fetch('https://api.sent.dm/v1/messages', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${key}`, 'X-Project-Id': project, 'content-type': 'application/json' },
+      body: JSON.stringify({ to: '+91' + phone, body: `${code} is your AI Laxmi verification code. It is valid for 10 minutes.` }),
+    });
+    if (!r.ok) {
+      console.error('SMS failed:', r.status, await r.text());
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error('SMS failed:', e.message);
+    return false;
+  }
+}
+
+app.post(
+  '/api/otp/start',
+  wrap(async (req, res) => {
+    const phone = String((req.body && req.body.phone) || '').replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phone)) throw failWith('Mobile number sahi nahi (10 digit, 6-9 se shuru)');
+    const prev = otps.get(phone);
+    if (prev && Date.now() - prev.at < 30 * 1000) throw failWith('Thoda ruk kar dobara bhejein (30 second)');
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const sent = await sendSms(phone, code);
+    otps.set(phone, { code, exp: Date.now() + 10 * 60 * 1000, tries: 0, at: Date.now() });
+    if (sent) return res.json({ ok: true, sent: true });
+    console.log(`OTP for +91 ${phone}: ${code}  (SMS gateway not set, so the code is shown in the app)`);
+    res.json({ ok: true, sent: false, demoCode: code });
+  })
+);
+
+app.post(
+  '/api/otp/verify',
+  wrap(async (req, res) => {
+    const phone = String((req.body && req.body.phone) || '').replace(/\D/g, '').slice(-10);
+    const code = String((req.body && req.body.code) || '').trim();
+    const rec = otps.get(phone);
+    if (!rec) throw failWith('Pehle OTP bhejein');
+    if (Date.now() > rec.exp) {
+      otps.delete(phone);
+      throw failWith('OTP ka samay khatam ho gaya. Dobara bhejein');
+    }
+    if (rec.tries >= 5) {
+      otps.delete(phone);
+      throw failWith('Bahut baar galat OTP. Naya OTP bhejein');
+    }
+    rec.tries += 1;
+    if (rec.code !== code) throw failWith('OTP galat hai');
+    otps.delete(phone);
+    verifiedPhones.set(phone, Date.now() + 15 * 60 * 1000);
+    const shop = getShop();
+    if (shop.phone === phone) setPhoneVerified(phone);
+    res.json({ ok: true, phone });
   })
 );
 
@@ -81,9 +194,26 @@ app.post(
 app.post(
   '/api/sales',
   wrap(async (req, res) => {
-    const { customer, mode, bill_type, items } = req.body || {};
-    const out = addSale({ customer: customer || null, mode, billType: bill_type, items });
+    const { customer, mode, bill_type, items, discount, note } = req.body || {};
+    const out = addSale({ customer: customer || null, mode, billType: bill_type, items, discount, note });
     res.json(out);
+  })
+);
+
+// ---------- bill PDF (print / send on WhatsApp) ----------
+app.get(
+  '/api/bills/:id/pdf',
+  wrap(async (req, res) => {
+    const bill = getBill(req.params.id);
+    if (!bill) throw failWith('Bill nahi mila', 404);
+    const buf = await buildBillPdf(bill);
+    const name = `bill-${String(bill.id).padStart(4, '0')}.pdf`;
+    res.set({
+      'content-type': 'application/pdf',
+      'content-disposition': `inline; filename="${name}"`,
+      'cache-control': 'no-store',
+    });
+    res.send(buf);
   })
 );
 
@@ -152,7 +282,14 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, db: path.basename(DB_
 
 app.use('/api', (_req, res) => fail(res, 404, 'API route nahi mila'));
 
-app.listen(PORT, '127.0.0.1', () => {
+app.listen(PORT, HOST, () => {
   console.log(`AI Laxmi chal rahi hai: http://localhost:${PORT}`);
   console.log(`Database: ${DB_FILE}`);
+  if (HOST === '0.0.0.0') {
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const n of list || []) {
+        if (n.family === 'IPv4' && !n.internal) console.log(`Phone se kholein: http://${n.address}:${PORT}`);
+      }
+    }
+  }
 });

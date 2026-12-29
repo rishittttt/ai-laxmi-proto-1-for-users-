@@ -45,6 +45,7 @@ button{touch-action:manipulation}
     </div>
   </div>
   <div class="flex items-center gap-2">
+    <button onclick="openProfile()" title="Dukaan profile" class="p-2 rounded-lg bg-emerald-800 border border-emerald-600/50 active:scale-95">⚙️</button>
     <button onclick="toggleLang()" class="text-xs bg-emerald-800/70 border border-emerald-600/50 px-2.5 py-1 rounded-lg font-semibold text-emerald-100">🌐 <span id="lang-label">हिंदी</span></button>
     <button onclick="soundbox()" title="Soundbox" class="p-2 rounded-lg bg-emerald-700 text-amber-300 active:scale-95">🔊</button>
   </div>
@@ -125,6 +126,10 @@ button{touch-action:manipulation}
       <div><span class="text-xs font-extrabold text-emerald-950 uppercase block">KUL RASHI / NET TOTAL</span><span id="tax-subtext" class="text-[10px] text-emerald-700"></span></div>
       <span id="total-amount" class="font-num text-3xl font-extrabold text-emerald-900"></span>
     </div>
+    <div class="bg-white border border-slate-200 px-3 py-2 rounded-2xl flex items-center justify-between text-xs gap-2">
+      <span class="font-semibold text-slate-600">Discount (₹)</span>
+      <input id="disc" type="number" min="0" step="1" placeholder="0" oninput="setDisc(this.value)" class="w-24 text-right border border-slate-200 rounded-xl px-2 py-1.5 bg-slate-50">
+    </div>
     <div class="bg-slate-100 p-2.5 rounded-2xl flex items-center justify-between text-xs gap-2">
       <span class="truncate text-slate-600" onclick="editUpi()">📲 UPI: <b id="upi-text"></b> ✎</span>
       <button onclick="copyPay()" class="px-2.5 py-1 bg-white text-slate-700 font-semibold rounded-lg border border-slate-200 text-xs shrink-0">📋 Pay link</button>
@@ -143,6 +148,16 @@ button{touch-action:manipulation}
       <div class="bg-emerald-50 p-2.5 rounded-2xl border border-emerald-100"><span class="text-[10px] text-emerald-700 font-bold block">Total Bikri</span><span id="sum-sales" class="font-num text-lg font-bold text-emerald-900"></span></div>
       <div class="bg-amber-50 p-2.5 rounded-2xl border border-amber-100"><span class="text-[10px] text-amber-700 font-bold block">Udhar Baaki</span><span id="sum-udhar" class="font-num text-lg font-bold text-amber-900"></span></div>
       <div class="bg-slate-100 p-2.5 rounded-2xl border border-slate-200"><span class="text-[10px] text-slate-600 font-bold block">Active Bills</span><span id="sum-bills" class="font-num text-lg font-bold text-slate-800"></span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h4 class="font-bold text-slate-700 text-[11px] uppercase">📲 App Phone Me Daalein</h4>
+        <p class="text-[11px] text-slate-500 mt-1">Home screen par icon ban jayega. Browser bar nahi dikhega.</p>
+      </div>
+      <button onclick="showInstall()" class="shrink-0 px-3.5 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold active:scale-95">Install</button>
     </div>
   </section>
 </main>
@@ -201,7 +216,105 @@ button{touch-action:manipulation}
   </div>
 </div>
 
-<div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 max-w-[90%] bg-slate-900 text-white text-xs font-semibold py-2 px-4 rounded-full shadow-2xl opacity-0 transition-opacity pointer-events-none z-[60] text-center"></div>
+<!-- REGISTRATION / SHOP PROFILE (first install + after logout) -->
+<div id="reg" class="fixed inset-0 z-[70] bg-slate-900/95 overflow-y-auto hidden">
+  <div class="mx-auto w-full max-w-[420px] min-h-screen bg-slate-50 flex flex-col">
+    <header class="bg-emerald-900 text-white px-4 py-3 flex items-center gap-3 sticky top-0 z-10 shadow-md">
+      <div class="w-10 h-10 rounded-xl bg-emerald-600 flex items-center justify-center text-xl shrink-0">🏪</div>
+      <div class="min-w-0"><h1 id="reg-title" class="font-bold text-base leading-tight">Dukaan Register Karein</h1>
+      <p class="text-[11px] text-emerald-200 leading-tight">Ek baar bhar dein, phir har bill par apne aap chhapega</p></div>
+    </header>
+    <div id="reg-err" class="hidden sticky top-[60px] z-20 mx-3 mt-2 bg-rose-50 border border-rose-300 text-rose-800 text-xs font-semibold rounded-2xl p-3 leading-snug shadow-md"></div>
+
+    <div class="p-4 space-y-3 pb-10">
+      <div class="card space-y-2.5">
+        <h2 class="text-[11px] font-extrabold text-slate-500 uppercase">1 · Dukaan ki jankari</h2>
+        <label class="block text-[11px] font-bold text-slate-600">Dukaan ka naam <span class="text-rose-600">*</span>
+          <input id="f-name" placeholder="Sharma Ji Handlooms" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+        <label class="block text-[11px] font-bold text-slate-600">Malik ka naam
+          <input id="f-owner" placeholder="Ram Sharma" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+        <label class="block text-[11px] font-bold text-slate-600">GST number (na ho to khali chhodein)
+          <input id="f-gst" maxlength="15" placeholder="27ABCDE1234F1Z5" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800 uppercase"></label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block text-[11px] font-bold text-slate-600">Plot / Shop No.
+            <input id="f-plot" placeholder="Shop 12" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+          <label class="block text-[11px] font-bold text-slate-600">Pincode
+            <input id="f-pincode" inputmode="numeric" maxlength="6" placeholder="400001" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+        </div>
+        <label class="block text-[11px] font-bold text-slate-600">Poora address <span class="text-rose-600">*</span>
+          <textarea id="f-address" rows="2" placeholder="Bazaar road, near bus stand" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></textarea></label>
+        <label class="block text-[11px] font-bold text-slate-600">Sheher / Gaon
+          <input id="f-city" placeholder="Mumbai" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+        <label class="block text-[11px] font-bold text-slate-600">UPI ID (bill par QR/link ke liye)
+          <input id="f-upi" placeholder="naam@upi" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+      </div>
+
+      <div class="card space-y-2.5">
+        <h2 class="text-[11px] font-extrabold text-slate-500 uppercase">2 · Sampark</h2>
+        <label class="block text-[11px] font-bold text-slate-600">Dukaan ka mobile number <span class="text-rose-600">*</span>
+          <div class="flex gap-2 mt-1">
+            <input id="f-phone" inputmode="numeric" maxlength="10" placeholder="9876543210" class="flex-1 min-w-0 border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800">
+            <button onclick="otpSend()" class="shrink-0 px-3 rounded-xl bg-emerald-700 text-white text-xs font-bold">OTP bhejein</button>
+          </div>
+        </label>
+        <div id="otp-box" class="hidden space-y-2 bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+          <div class="flex gap-2">
+            <input id="f-otp" inputmode="numeric" maxlength="6" placeholder="6 digit OTP" class="flex-1 min-w-0 border border-emerald-200 rounded-xl px-3 py-2.5 bg-white text-slate-800">
+            <button onclick="otpVerify()" class="shrink-0 px-3 rounded-xl bg-emerald-800 text-white text-xs font-bold">Verify</button>
+          </div>
+          <p id="otp-status" class="text-[10px] text-emerald-800 leading-snug"></p>
+        </div>
+        <label class="block text-[11px] font-bold text-slate-600">Dusra number (optional)
+          <input id="f-alt" inputmode="numeric" maxlength="10" placeholder="9876543211" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+        <label class="block text-[11px] font-bold text-slate-600">Email (optional)
+          <input id="f-email" inputmode="email" placeholder="dukaan@gmail.com" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></label>
+      </div>
+
+      <div class="card space-y-2.5">
+        <h2 class="text-[11px] font-extrabold text-slate-500 uppercase">3 · Bill ke neeche chhota note</h2>
+        <textarea id="f-terms" rows="2" placeholder="Maal wapas nahi hoga. Bill sambhal kar rakhein." class="w-full border border-slate-200 rounded-xl px-3 py-2.5 bg-white text-slate-800"></textarea>
+      </div>
+
+      <button id="reg-save" onclick="saveProfile()" class="w-full py-4 rounded-2xl bg-emerald-800 text-white font-extrabold text-sm shadow-lg active:scale-95 disabled:opacity-60">✓ Save Karein</button>
+      <button id="reg-close" onclick="closeProfile()" class="hidden w-full py-3 rounded-2xl bg-slate-200 text-slate-700 font-bold text-xs">✕ Band Karein</button>
+      <button id="reg-logout" onclick="logoutShop()" class="w-full py-3 rounded-2xl bg-rose-50 text-rose-700 font-bold text-xs border border-rose-200">🚪 Logout</button>
+      <p class="text-[10px] text-slate-400 text-center leading-snug">Logout karne par bhi aapka purana hisaab aur bill database me safe rehta hai.</p>
+    </div>
+  </div>
+</div>
+
+<!-- INSTALL ON PHONE -->
+<div id="install-modal" class="fixed inset-0 z-[75] bg-black/60 hidden items-center justify-center p-4">
+  <div class="w-full max-w-[380px] bg-white rounded-3xl shadow-2xl p-4 space-y-3 text-xs text-slate-700 max-h-[90vh] overflow-y-auto">
+    <h3 class="font-extrabold text-sm text-slate-900">📲 App ko phone me install karein</h3>
+    <p>Install karne par <b>icon</b> ban jayega, jaise baaki apps. Internet ho to hisaab server se aata hai.</p>
+    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 space-y-1">
+      <b class="text-emerald-900">Android (Chrome)</b>
+      <ol class="list-decimal pl-4 space-y-1">
+        <li>Is page ko Chrome me kholein</li>
+        <li>Upar ke <b>3 bindu (⋮)</b> dabayein</li>
+        <li><b>Install app</b> ya <b>Add to Home screen</b> chunein</li>
+      </ol>
+    </div>
+    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1">
+      <b class="text-slate-900">iPhone (Safari)</b>
+      <ol class="list-decimal pl-4 space-y-1">
+        <li>Page ko Safari me kholein</li>
+        <li>Neeche ke <b>Share (⬆)</b> button dabayein</li>
+        <li><b>Add to Home Screen</b> chunein</li>
+      </ol>
+    </div>
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 leading-snug text-amber-900">
+      <b>Zaruri baat:</b> phone ko wahi address khulna chahiye jo computer par hai. Do tarike:
+      <br>• <b>Same Wi-Fi:</b> computer par server <b>HOST=0.0.0.0</b> se chalayein, phir phone me computer ka address daalein (jaise <b>http://192.168.1.5:3000</b>).
+      <br>• <b>Online:</b> app ko free hosting par daal dein, phir us link se install karein.
+    </div>
+    <button onclick="installNow()" class="w-full py-3.5 rounded-2xl bg-emerald-700 text-white font-extrabold text-sm">⬇ Install karein</button>
+    <button onclick="closeInstall()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold">Baad me</button>
+  </div>
+</div>
+
+<div id="toast" class="fixed top-6 left-1/2 -translate-x-1/2 max-w-[90%] bg-slate-900 text-white text-xs font-semibold py-2 px-4 rounded-full shadow-2xl opacity-0 transition-opacity pointer-events-none z-[95] text-center"></div>
 </div>
 
 <script>
@@ -212,12 +325,12 @@ const cap=s=>s.replace(/(^|\s)([a-z\u0900-\u097f])/g,(m,a,b)=>a+b.toUpperCase())
 const today=t=>new Date(t).toDateString()===new Date().toDateString();
 /* Saved data (khata, bills, entries) server ke database me rehta hai.
    Sirf khule (draft) bills is phone me rehte hain, taki page band karne par bhi na jayein. */
-let S={shop:'Meri Dukaan',upi:'yourshop@upi',lang:'hi-IN',cust:{},sales:[],exp:[],price:{},no:1,bills:{},act:null,scan:false};
+let S={shop:'Meri Dukaan',upi:'yourshop@upi',shopFull:{registered:0},lang:'hi-IN',cust:{},sales:[],exp:[],price:{},no:1,bills:{},act:null,scan:false};
 const LS='laxmi-draft-v3';
 try{const x=JSON.parse(localStorage.getItem(LS));if(x){S.lang=x.lang||'hi-IN';S.bills=x.bills||{};S.act=x.act||null}}catch(e){}
 const save=()=>{try{localStorage.setItem(LS,JSON.stringify({lang:S.lang,bills:S.bills,act:S.act}))}catch(e){}};
-async function api(p,body){const r=await fetch('/api/'+p,{method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw new Error(d.error||('Server error '+r.status));return d}
-async function sync(){const d=await api('state');S.shop=d.shop.name;S.upi=d.shop.upi;S.cust=d.customers;S.price=d.price;S.sales=d.sales;S.exp=d.exp;S.no=d.nextNo;S.scan=!!d.scan;render()}
+async function api(p,body){const r=await fetch('/api/'+p,{method:body?'POST':'GET',headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined});let d={};try{d=await r.json()}catch(e){}if(!r.ok)throw Object.assign(new Error(d.error||('Server error '+r.status)),{field:d.field});return d}
+async function sync(){const d=await api('state');S.shopFull=d.shop;S.shop=d.shop.name;S.upi=d.shop.upi;S.cust=d.customers;S.price=d.price;S.sales=d.sales;S.exp=d.exp;S.no=d.nextNo;S.scan=!!d.scan;render();if(!d.shop.registered)openProfile()}
 
 /* ---------- sound / speech / toast ---------- */
 function tone(f,type,d){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.value=.15;g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.connect(g);g.connect(a.destination);o.start();o.stop(a.currentTime+d)}catch(e){}}
@@ -254,11 +367,11 @@ async function run(raw){raw=(raw||'').trim();if(!raw)return;$('transcript-text')
 async function finalize(mode){const b=B();if(!b||!b.items.length)return showToast('Pehle saaman jodein: mic dabakar boliye');
  if(mode==='udhar'&&!b.ck)return showToast('Udhar ke liye grahak ka naam chahiye: “+ Naya Grahak” dabayein ya naam bolein');
  const nm=b.n.replace(/\s*\(.*\)$/,'');
- let r;try{r=await api('sales',{customer:b.ck?nm:null,mode,bill_type:b.type,items:b.items.map(i=>({name:i.n,qty:i.q,unit:i.u,total:i.total}))})}
+ let r;try{r=await api('sales',{customer:b.ck?nm:null,mode,bill_type:b.type,items:b.items.map(i=>({name:i.n,qty:i.q,unit:i.u,total:i.total})),discount:Number(b.disc)||0})}
  catch(e){return showToast(e.message)}
  delete S.bills[S.act];S.act=Object.keys(S.bills)[0]||null;save();await sync();
- if(mode==='cash'){tone(523,'triangle',.2);showToast(`💵 ${inr(r.total)} cash jama · Bill #${String(r.id).padStart(4,'0')}`)}
- else showToast(`📙 ${nm} ke khate me ${inr(r.total)} udhar likha`)}
+ if(mode==='cash'){tone(523,'triangle',.2);showToast(`💵 ${inr(r.total)} cash jama · Bill #${String(r.id).padStart(4,'0')} · PDF Bikri Hisab me 📄`)}
+ else showToast(`📙 ${nm} ke khate me ${inr(r.total)} udhar likha · PDF Bikri Hisab me 📄`)}
 function clearBill(){const b=B();if(!b)return showToast('Koi bill nahi hai');delete S.bills[S.act];S.act=Object.keys(S.bills)[0]||null;save();render();showToast(`🗑 ${b.n} ka bill hata diya`)}
 function addToBills(u){const named=!!u.c,act=B();
  if(!named&&act){act.items.push(...u.items);if(u.credit)act.credit=true;go('dukaan');return showToast(`🧾 ${u.items.length} saaman ${act.n} ke bill me jude`)}
@@ -312,6 +425,69 @@ const closeWA=()=>$('wa-modal').classList.replace('flex','hidden');
 function sendWA(){const b=B();if(!b)return;const c=b.ck&&S.cust[b.ck];window.open(waLink(c&&c.ph,billMsg()),'_blank','noopener');closeWA();showToast('WhatsApp khul raha hai…')}
 function remind(k){const c=S.cust[k];if(!c||c.b<=0)return;window.open(waLink(c.ph,`Namaste ${c.n} ji! 🙏 ${S.shop} me aapka ${inr(c.b)} baaki hai. Suvidha se bhej dijiye.\nUPI: ${S.upi}`),'_blank','noopener')}
 
+/* ---------- dukaan profile: registration, OTP, logout ---------- */
+const FIELDS=[['f-name','name'],['f-owner','owner'],['f-gst','gst'],['f-plot','plot'],['f-pincode','pincode'],['f-address','address'],['f-city','city'],['f-upi','upi'],['f-phone','phone'],['f-alt','alt_phone'],['f-email','email'],['f-terms','terms']];
+let otpPhone=null;
+FIELDS.forEach(([id])=>{const el=$(id);if(el)el.addEventListener('input',()=>regErrorClear())});
+function fillProfile(){const s=S.shopFull||{},reg=!!s.registered;regErrorClear();
+ FIELDS.forEach(([id,k])=>{$(id).value=s[k]||''});
+ $('reg-title').textContent=reg?'Dukaan Profile':'Dukaan Register Karein';
+ $('reg-close').classList.toggle('hidden',!reg);
+ $('reg-logout').classList.toggle('hidden',!reg);
+ $('f-otp').value='';otpPhone=null;
+ if(s.phone_verified){$('otp-box').classList.remove('hidden');$('otp-status').textContent='✅ Ye number verify ho chuka hai';}
+ else{$('otp-box').classList.add('hidden');$('otp-status').textContent='';}}
+function openProfile(){$('reg').classList.replace('hidden','flex');fillProfile()}
+function closeProfile(){$('reg').classList.replace('flex','hidden')}
+async function otpSend(){const ph=$('f-phone').value.replace(/\D/g,'').slice(-10);
+ if(!/^[6-9]\d{9}$/.test(ph))return showToast('Pehle 10 digit ka mobile number likhein');
+ try{const r=await api('otp/start',{phone:ph});otpPhone=ph;$('otp-box').classList.remove('hidden');
+  if(r.sent)$('otp-status').textContent='📩 OTP SMS se bhej diya. 10 minute me daalein.';
+  else{$('f-otp').value=r.demoCode;$('otp-status').textContent='Computer mode: SMS gateway nahi juda, isliye OTP yahan dikh raha hai: '+r.demoCode}
+ }catch(e){showToast(e.message)}}
+async function otpVerify(){const ph=otpPhone||$('f-phone').value.replace(/\D/g,'').slice(-10),code=$('f-otp').value.trim();
+ if(code.length!==6)return showToast('6 digit OTP daalein');
+ try{await api('otp/verify',{phone:ph,code});$('otp-status').textContent='✅ Number verify ho gaya';showToast('✅ Number verify ho gaya')}catch(e){showToast(e.message)}}
+const FIELD_ID=k=>{const f=FIELDS.find(([,x])=>x===k);return f&&f[0]};
+function regError(msg,k){const banner=$('reg-err');banner.textContent='⚠️ '+msg;banner.classList.remove('hidden');
+ document.querySelectorAll('#reg .ring-rose-400').forEach(e=>e.classList.remove('ring-2','ring-rose-400','border-rose-400'));
+ const el=k&&$(FIELD_ID(k));
+ if(el){el.classList.add('ring-2','ring-rose-400','border-rose-400');el.scrollIntoView({block:'center',behavior:'smooth'});try{el.focus({preventScroll:true})}catch(e){}}
+ banner.scrollIntoView({block:'nearest'});showToast(msg)}
+function regErrorClear(){const b=$('reg-err');if(b){b.classList.add('hidden');b.textContent=''}
+ document.querySelectorAll('#reg .ring-rose-400').forEach(e=>e.classList.remove('ring-2','ring-rose-400','border-rose-400'))}
+async function saveProfile(){const body={};FIELDS.forEach(([id,k])=>{body[k]=$(id).value.trim()});
+ const reg=!!(S.shopFull&&S.shopFull.registered);regErrorClear();$('reg-save').disabled=true;$('reg-save').textContent='Save ho raha hai…';
+ try{const shop=await api(reg?'shop':'shop/register',body);S.shopFull=shop;S.shop=shop.name;S.upi=shop.upi||'';
+  closeProfile();await sync();showToast(reg?'✅ Dukaan profile save ho gayi':'✅ Dukaan register ho gayi. Ab bill banayein 🎉')}
+ catch(e){regError(e.message,e.field)}
+ finally{$('reg-save').disabled=false;$('reg-save').textContent='✓ Save Karein'}}
+async function logoutShop(){if(!confirm('Logout karein? Registration page phir khulega. Aapka hisaab safe rahega.'))return;
+ try{await api('shop/logout',{});await sync();openProfile();showToast('👋 Logout ho gaya')}catch(e){showToast(e.message)}}
+function setDisc(v){const b=B();if(!b)return;b.disc=Math.max(0,Math.min(billTotal(b),Number(v)||0));save();render()}
+
+/* ---------- install on phone ---------- */
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+function showInstall(){$('install-modal').classList.replace('hidden','flex')}
+function closeInstall(){$('install-modal').classList.replace('flex','hidden')}
+async function installNow(){try{if(installEvt){installEvt.prompt();await installEvt.userChoice;installEvt=null;closeInstall();return}}catch(e){}
+ closeInstall();showToast('Browser menu → “Install app” ya “Add to Home screen” dabayein')}
+
+/* ---------- bill PDF aur WhatsApp ---------- */
+const pdfUrl=id=>'/api/bills/'+id+'/pdf';
+const pdfName=id=>'bill-'+String(id).padStart(4,'0')+'.pdf';
+function openBillPdf(id){window.open(pdfUrl(id),'_blank','noopener')}
+function savedMsg(s){const pk=s.type!=='kaccha';
+ return `🧾 *${S.shop}* – ${pk?'Pakka Bill':'Parcha'}\nBill No: #${String(s.id).padStart(4,'0')}\n${s.ck?'Namaste *'+(s.c||'')+' ji*! 🙏':'Namaste! 🙏'}\n`+(s.items||[]).map(i=>`• ${i.n} (${i.q} ${i.u}) – ${inr(i.total)}`).join('\n')+(s.discount?`\nDiscount: -${inr(s.discount)}`:'')+`\n*Kul Rashi: ${inr(s.total)}*`+(pk?'\n(GST shamil hai)':'')+`\nUPI: ${S.upi}\nDhanyavaad! 🙏`}
+async function shareBillPdf(id){const s=S.sales.find(x=>x.id===id)||{items:[]};const ph=(s.ck&&S.cust[s.ck]&&S.cust[s.ck].ph)||'',msg=savedMsg({...s,id});
+ try{const r=await fetch(pdfUrl(id));if(!r.ok)throw new Error('PDF nahi bani');const blob=await r.blob();
+  const file=new File([blob],pdfName(id),{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg,title:pdfName(id)});return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=pdfName(id);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ }catch(e){showToast(e.message||'PDF nahi bani');return}
+ window.open(waLink(ph,msg),'_blank','noopener');showToast('📄 PDF download hui. WhatsApp me grahak chunein aur file attach karein')}
+
 /* ---------- voice ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,isRec=false;
 function micUI(on){const b=$('mic-btn');b.classList.toggle('from-red-600',on);b.classList.toggle('to-rose-800',on);b.classList.toggle('from-emerald-600',!on);b.classList.toggle('to-teal-800',!on);$('mic-label').textContent=on?'SUN RAHE…':'BOLIYE'}
@@ -345,7 +521,10 @@ function render(){const b=B(),c=b&&b.ck?S.cust[b.ck]:null,pk=!b||b.type==='pakka
  $('pick-btn').classList.toggle('hidden',!(navigator.contacts&&navigator.contacts.select)||!b||!b.ck||!!(c&&c.ph));
  $('guard-count').textContent=`${it.length} Saaman Added`;
  $('items-list').innerHTML=it.length?it.map((i,x)=>`<div class="row"><div class="flex items-center gap-2 min-w-0"><span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold flex items-center justify-center shrink-0">${x+1}</span><div class="min-w-0"><span class="text-sm font-semibold text-slate-800 block truncate">${esc(i.n)}</span><span class="text-[11px] text-slate-500">${i.q} ${esc(i.u)} @ ${inr(i.total/i.q)}</span></div></div><div class="flex items-center gap-2 shrink-0"><span class="font-num text-lg font-bold text-slate-900">${inr(i.total)}</span><button data-rm="${x}" class="text-slate-400 px-1">✕</button></div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-4">Abhi koi saaman nahi. Mic dabakar boliye 🎤</div>';
- $('total-amount').textContent=inr(tot);$('tax-subtext').textContent=pk?`GST (5%) shamil: ${inr(tot-tot/1.05)}`:'Bina tax dukaan parcha';
+ const disc=Number(b&&b.disc)||0,net=Math.max(0,tot-disc);
+ if(document.activeElement!==$('disc'))$('disc').value=disc||'';
+ $('total-amount').textContent=inr(net);
+ $('tax-subtext').textContent=(disc>0?`Discount -${inr(disc)} · `:'')+(pk?`GST (5%) shamil: ${inr(net-net/1.05)}`:'Bina tax dukaan parcha');
  $('upi-text').textContent=S.upi;$('wa-cta').textContent='WhatsApp Par Bill Bhejo'+(c&&c.ph?` (+91 ${c.ph.slice(2,7)}…)`:'');
  $('sum-sales').textContent=inr(S.sales.filter(s=>s.kind==='sale'&&today(s.t)).reduce((t,s)=>t+s.total,0));
  $('sum-udhar').textContent=inr(Object.values(S.cust).reduce((t,x)=>t+x.b,0));
@@ -353,11 +532,12 @@ function render(){const b=B(),c=b&&b.ck?S.cust[b.ck]:null,pk=!b||b.type==='pakka
  const ks=Object.entries(S.cust).sort((a,b)=>b[1].b-a[1].b);
  $('v-khata').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📒 Khata (Udhar)</h2><div class="card py-3"><span class="text-xs text-slate-500">Kul baaki</span><div class="font-num text-3xl text-amber-800">${inr(ks.reduce((t,[,x])=>t+x.b,0))}</div></div>`+(ks.length?ks.map(([k,x])=>`<div class="card py-3 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${esc(x.n)}</div><div class="text-[11px] text-slate-400">${x.ph?'+91 '+x.ph.slice(2):'Number nahi hai'}</div></div><div class="text-right shrink-0"><div class="font-num text-xl ${x.b>0?'text-amber-700':'text-emerald-700'}">${x.b>0?inr(x.b):'Chukta'}</div>${x.b>0?`<button data-rem="${esc(k)}" class="text-[11px] font-bold text-emerald-700 underline">🔔 Yaad dilao</button>`:''}</div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-8">Abhi koi khata nahi. Bill banakar “Udhar Me Likho” dabayein.</div>');
  const td=S.sales.filter(s=>today(s.t)),sale=td.filter(s=>s.kind==='sale'),sum=f=>sale.filter(f).reduce((t,s)=>t+s.total,0),jama=td.filter(s=>s.kind==='jama').reduce((t,s)=>t+s.total,0),kh=S.exp.filter(e=>today(e.t)).reduce((t,e)=>t+e.amt,0);
- const ev=[...S.sales.map(s=>({t:s.t,a:s.c,b:s.kind==='jama'?'Jama (paisa mile)':`${s.mode==='udhar'?'Udhar':'Cash'} bikri · #${s.id}`,v:s.total,g:s.kind==='jama'||s.mode==='cash'})),...S.exp.map(e=>({t:e.t,a:e.label,b:'Kharcha',v:-e.amt,g:false}))].sort((a,b)=>b.t-a.t).slice(0,30);
- $('v-bikri').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📈 Bikri Hisab (Aaj)</h2><div class="grid grid-cols-2 gap-2 text-center">${[['Total bikri',sum(()=>true),'emerald'],['Cash bikri',sum(s=>s.mode==='cash'),'emerald'],['Udhar bikri',sum(s=>s.mode==='udhar'),'amber'],['Udhar wapas',jama,'blue']].map(([l,v,c])=>`<div class="bg-${c}-50 border border-${c}-100 rounded-2xl p-3"><div class="text-[10px] font-bold text-${c}-700">${l}</div><div class="font-num text-2xl text-${c}-900">${inr(v)}</div></div>`).join('')}</div><div class="card py-3 text-xs text-slate-500">Kharcha aaj: <b class="text-slate-800">${inr(kh)}</b><br>Munafa ke liye kharid ka rate chahiye, wo abhi track nahi hota.</div><h3 class="font-bold text-sm text-slate-600 pt-1">Taaza entries</h3>`+(ev.length?ev.map(e=>`<div class="row"><div class="min-w-0"><div class="text-sm font-semibold truncate">${esc(e.a)}</div><div class="text-[10px] text-slate-400">${esc(e.b)} · ${new Date(e.t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div></div><span class="font-num text-lg ${e.g?'text-emerald-700':'text-slate-700'}">${e.v<0?'-':''}${inr(Math.abs(e.v))}</span></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-6">Abhi koi entry nahi.</div>')}
+ const ev=[...S.sales.map(s=>({t:s.t,a:s.c,b:s.kind==='jama'?'Jama (paisa mile)':`${s.mode==='udhar'?'Udhar':'Cash'} bikri · #${s.id}`,v:s.total,g:s.kind==='jama'||s.mode==='cash',id:s.kind==='sale'?s.id:null})),...S.exp.map(e=>({t:e.t,a:e.label,b:'Kharcha',v:-e.amt,g:false,id:null}))].sort((a,b)=>b.t-a.t).slice(0,30);
+ $('v-bikri').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📈 Bikri Hisab (Aaj)</h2><div class="grid grid-cols-2 gap-2 text-center">${[['Total bikri',sum(()=>true),'emerald'],['Cash bikri',sum(s=>s.mode==='cash'),'emerald'],['Udhar bikri',sum(s=>s.mode==='udhar'),'amber'],['Udhar wapas',jama,'blue']].map(([l,v,c])=>`<div class="bg-${c}-50 border border-${c}-100 rounded-2xl p-3"><div class="text-[10px] font-bold text-${c}-700">${l}</div><div class="font-num text-2xl text-${c}-900">${inr(v)}</div></div>`).join('')}</div><div class="card py-3 text-xs text-slate-500">Kharcha aaj: <b class="text-slate-800">${inr(kh)}</b><br>Munafa ke liye kharid ka rate chahiye, wo abhi track nahi hota.</div><h3 class="font-bold text-sm text-slate-600 pt-1">Taaza entries</h3>`+(ev.length?ev.map(e=>`<div class="row"><div class="min-w-0"><div class="text-sm font-semibold truncate">${esc(e.a)}</div><div class="text-[10px] text-slate-400">${esc(e.b)} · ${new Date(e.t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div></div><div class="flex items-center gap-1.5 shrink-0"><span class="font-num text-lg ${e.g?'text-emerald-700':'text-slate-700'}">${e.v<0?'-':''}${inr(Math.abs(e.v))}</span>${e.id?`<button data-pdf="${e.id}" title="Bill PDF" class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">📄</button><button data-wapdf="${e.id}" title="WhatsApp" class="px-2 py-1 rounded-lg bg-[#25D366] text-[11px] font-bold text-white">➤</button>`:''}</div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-6">Abhi koi entry nahi.</div>')}
 $('pills').onclick=e=>{const b=e.target.closest('[data-bk]');if(b){S.act=b.dataset.bk;save();render()}};
 $('items-list').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){B().items.splice(+b.dataset.rm,1);save();render()}};
 $('v-khata').onclick=e=>{const b=e.target.closest('[data-rem]');if(b)remind(b.dataset.rem)};
+$('v-bikri').onclick=e=>{const p=e.target.closest('[data-pdf]');if(p)return openBillPdf(+p.dataset.pdf);const w=e.target.closest('[data-wapdf]');if(w)shareBillPdf(+w.dataset.wapdf)};
 $('lang-label').textContent=S.lang==='hi-IN'?'हिंदी':'English';
 $('mic-note').textContent=SR?'Mic ready: Chrome me Hindi/Hinglish bolein. Ya likhkar bhejein.':'Is browser me mic nahi hai, likhkar bhejein.';
 render();
