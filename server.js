@@ -248,7 +248,7 @@ app.post(
     }
     const image = String((req.body && req.body.image) || '');
     if (image.length < 100) throw failWith('Photo nahi mili');
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
       headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },

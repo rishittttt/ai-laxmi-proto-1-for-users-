@@ -8,6 +8,64 @@ const DEV_R = path.join(dir, 'fonts', 'NotoSansDevanagari-Regular.ttf');
 const DEV_B = path.join(dir, 'fonts', 'NotoSansDevanagari-Bold.ttf');
 const HAS_DEV = fs.existsSync(DEV_R) && fs.existsSync(DEV_B);
 const DEV_RE = /[\u0900-\u097F]/; // Devanagari (Hindi) letters
+// Split text into Hindi and non-Hindi runs, so one line can mix fonts without boxes.
+const RUN_RE = /[\u0900-\u097F]+(?:\s+[\u0900-\u097F]+)*|[^\u0900-\u097F]+/g;
+const runs = (text) => String(text == null ? '' : text).match(RUN_RE) || [];
+const fontName = (run, bold) => (HAS_DEV && DEV_RE.test(run) ? (bold ? 'devB' : 'dev') : bold ? 'Helvetica-Bold' : 'Helvetica');
+
+function widthOf(doc, text, size, bold) {
+  let w = 0;
+  for (const r of runs(text)) {
+    doc.font(fontName(r, bold)).fontSize(size);
+    w += doc.widthOfString(r);
+  }
+  return w;
+}
+
+// Draw one line of text; picks font per run. Can right-align or trim to maxWidth.
+function drawMixed(doc, text, x, y, { size = 9, bold = false, color = '#0f172a', maxWidth = 0, align = 'left' } = {}) {
+  let line = String(text == null ? '' : text);
+  if (maxWidth && widthOf(doc, line, size, bold) > maxWidth) {
+    let lo = 0, hi = line.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (widthOf(doc, line.slice(0, mid).trimEnd() + '…', size, bold) <= maxWidth) lo = mid;
+      else hi = mid - 1;
+    }
+    line = (line.slice(0, lo).trimEnd() + '…').trim();
+  }
+  const w = widthOf(doc, line, size, bold);
+  let cx = maxWidth && align === 'right' ? x + maxWidth - w : maxWidth && align === 'center' ? x + (maxWidth - w) / 2 : x;
+  for (const r of runs(line)) {
+    doc.font(fontName(r, bold)).fontSize(size).fillColor(color);
+    doc.text(r, cx, y, { lineBreak: false });
+    cx += doc.widthOfString(r);
+  }
+  return w;
+}
+
+// Draw text that can wrap over several lines. Returns the next y.
+function drawWrapped(doc, text, x, y, { size = 9, bold = false, color = '#0f172a', width = 200, lineGap = 1 } = {}) {
+  const words = String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+  let line = '';
+  let yy = y;
+  const step = size * 1.2 + lineGap;
+  const flush = () => {
+    if (!line) return;
+    drawMixed(doc, line, x, yy, { size, bold, color });
+    yy += step;
+    line = '';
+  };
+  for (const w of words) {
+    const cand = line ? line + ' ' + w : w;
+    if (line && widthOf(doc, cand, size, bold) > width) {
+      flush();
+      line = w;
+    } else line = cand;
+  }
+  flush();
+  return yy;
+}
 
 const inr = (n) =>
   'Rs. ' +
@@ -82,8 +140,7 @@ export function buildBillPdf(bill) {
 
     // ---- header bar ----
     doc.rect(L, 40, width, 70).fill(green);
-    useFont(shop.name, true);
-    doc.fillColor('#ffffff').fontSize(18).text(shop.name || 'Meri Dukaan', L + 12, 52, { width: width - 190 });
+    drawMixed(doc, shop.name || 'Meri Dukaan', L + 12, 52, { size: 18, bold: true, color: '#ffffff', maxWidth: width - 190 });
 
     const headLines = [];
     const addr = [shop.plot, shop.address, shop.city, shop.pincode].filter(Boolean).join(', ');
@@ -94,8 +151,7 @@ export function buildBillPdf(bill) {
     if (contacts.length) headLines.push(contacts.join('  |  '));
     if (shop.email) headLines.push(shop.email);
     if (shop.upi) headLines.push('UPI: ' + shop.upi);
-    useFont(headLines.join(' '));
-    doc.fontSize(8).fillColor('#d1fae5').text(headLines.join('\n'), L + 12, 74, { width: width - 200, lineGap: 1 });
+    headLines.forEach((ln, i) => drawMixed(doc, ln, L + 12, 74 + i * 10.2, { size: 8, color: '#d1fae5', maxWidth: width - 200 }));
 
     doc.font('Helvetica-Bold').fontSize(12).fillColor('#ffffff').text(isGst ? 'TAX INVOICE' : 'PARCHA', R - 160, 52, { width: 148, align: 'right' });
     doc.fontSize(9).fillColor('#d1fae5');
@@ -109,16 +165,14 @@ export function buildBillPdf(bill) {
     if (shop.gst) doc.text('GSTIN: ' + shop.gst, L, y);
     else if (isGst) doc.text('GSTIN: not given', L, y);
     if (shop.owner) {
-      useFont(shop.owner);
-      doc.fontSize(8).fillColor(grey).text('Proprietor: ' + shop.owner, L + 220, y);
+      drawMixed(doc, 'Proprietor: ' + shop.owner, L + 220, y, { size: 8, color: grey, maxWidth: width - 220 });
     }
     y += 14;
 
     // ---- customer box ----
     doc.rect(L, y, width, 46).fillAndStroke('#f1f5f9', '#e2e8f0');
     doc.fillColor(grey).font('Helvetica-Bold').fontSize(7).text('BILL TO', L + 10, y + 7);
-    useFont(bill.customer_name, true);
-    doc.fontSize(11).fillColor('#0f172a').text(bill.customer_name || 'Cash grahak', L + 10, y + 19, { width: 250 });
+    drawMixed(doc, bill.customer_name || 'Cash grahak', L + 10, y + 19, { size: 11, bold: true, color: '#0f172a', maxWidth: 250 });
     doc.font('Helvetica').fillColor(grey).fontSize(8);
     const custPh = bill.customer && bill.customer.phone ? '+91 ' + bill.customer.phone : '';
     if (custPh) doc.text('Mobile: ' + custPh, L + 10, y + 34);
@@ -147,11 +201,9 @@ export function buildBillPdf(bill) {
       if (idx % 2 === 1) doc.rect(L, y, width, h).fill('#f8fafc');
       doc.fillColor('#0f172a');
       doc.font('Helvetica').fontSize(9).text(String(idx + 1), cols[0] + 4, y + 5, { width: colW[0] - 6 });
-      useFont(it.name);
-      doc.fontSize(9).fillColor('#0f172a').text(String(it.name), cols[1] + 4, y + 5, { width: colW[1] - 8, ellipsis: true, lineBreak: false });
+      drawMixed(doc, String(it.name), cols[1] + 4, y + 5, { size: 9, color: '#0f172a', maxWidth: colW[1] - 8 });
       const qtyTxt = `${Number(it.qty)} ${it.unit || ''}`.trim();
-      useFont(qtyTxt); // unit can be Hindi, like "किलो"
-      doc.fontSize(9).fillColor('#0f172a').text(qtyTxt, cols[2] + 4, y + 5, { width: colW[2] - 6, align: 'right' });
+      drawMixed(doc, qtyTxt, cols[2] + 4, y + 5, { size: 9, color: '#0f172a', maxWidth: colW[2] - 6, align: 'right' });
       doc.font('Helvetica').fontSize(9);
       doc.text(inr(it.rate), cols[3] + 4, y + 5, { width: colW[3] - 6, align: 'right' });
       doc.text(inr(it.total), cols[4] + 4, y + 5, { width: colW[4] - 6, align: 'right' });
@@ -197,17 +249,15 @@ export function buildBillPdf(bill) {
       y += 16;
     }
     if (bill.note) {
-      useFont(bill.note);
-      doc.fontSize(8).fillColor('#0f172a').text('Note: ' + bill.note, L, y, { width: width });
-      y += 16;
+      const ny = drawWrapped(doc, 'Note: ' + bill.note, L, y, { size: 8, color: '#0f172a', width: width });
+      y = Math.max(y + 16, ny);
     }
 
     // ---- footer ----
     const footY = 760;
     doc.moveTo(L, footY - 10).lineTo(R, footY - 10).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
     const terms = shop.terms || 'Goods once sold will not be taken back. Please keep this bill for your record.';
-    useFont(terms);
-    doc.fontSize(7.5).fillColor(grey).text(terms, L, footY, { width: width - 150 });
+    drawWrapped(doc, terms, L, footY, { size: 7.5, color: grey, width: width - 150 });
     doc.font('Helvetica-Bold').fillColor(green).fontSize(9).text('Thank you! Visit again.', L, footY + 24, { width: width - 150 });
     doc.font('Helvetica').fillColor(grey).fontSize(7).text('Bill made with AI Laxmi', R - 140, footY + 26, { width: 130, align: 'right' });
 

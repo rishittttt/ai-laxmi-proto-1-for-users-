@@ -126,7 +126,23 @@ Backup: copy `data/laxmi.db` to a safe place.
 
 Install ke liye page `http` par hona chahiye (localhost ya Wi-Fi address). Hosting par `https` best hai.
 
-## Put it online (free)
+## Put it online free: GitHub Pages (browser-only version)
+
+The `docs/` folder is a static copy of the app for GitHub Pages. It needs no server and no computer running.
+
+1. Push the repo to GitHub.
+2. Repo **Settings → Pages → Source: Deploy from a branch → main → /docs → Save**.
+3. Open `https://<user>.github.io/<repo>/`. It is HTTPS, works on any phone, and can be installed on the home screen.
+
+How this version differs from the server version:
+
+- Data (shop profile, bills, khata, expenses) is saved in **this phone's browser** (`localStorage`). Each phone has its own data; data does not sync between phones.
+- Profile (⚙️) has **Backup save karein** and **Backup wapas laayein** to move data to another phone or keep a copy. Clearing browser data deletes the hisaab.
+- Photo Scan needs your own free Google Gemini key, pasted in the app. The key is saved only on that phone, not on a server. Default model: `gemini-3.5-flash-lite`.
+- OTP is demo mode: the code shows on screen, no SMS is sent.
+- Bill PDF is made in the browser with the same layout and the Noto Sans Devanagari font.
+
+## Put it online with a server (Render)
 
 1. Push the folder to GitHub (`.env` and `data/` are ignored).
 2. On Render: **New → Web Service**, pick the repo, build `npm install`, start `npm start`.
