@@ -1,4 +1,4 @@
-const CACHE = 'laxmi-shell-v5-static';
+const CACHE = 'laxmi-shell-v6-static';
 const SHELL = [
   './',
   './index.html',

@@ -334,8 +334,8 @@ const inr=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap=s=>s.replace(/(^|\s)([a-z\u0900-\u097f])/g,(m,a,b)=>a+b.toUpperCase());
 const today=t=>new Date(t).toDateString()===new Date().toDateString();
-/* Browser-only version: khata, bills aur entries isi phone ke browser me (localStorage) rehte hain.
-   Khule (draft) bills bhi isi phone me rehte hain, taki page band karne par bhi na jayein. */
+/* Data ek shared Firebase database me rehta hai (backend.js), taki har phone par same data dikhe.
+   Khule (draft) bills isi phone me rehte hain, taki page band karne par bhi na jayein. */
 let S={shop:'Meri Dukaan',upi:'yourshop@upi',shopFull:{registered:0},lang:'hi-IN',cust:{},sales:[],exp:[],price:{},no:1,bills:{},act:null,scan:false};
 const LS='laxmi-draft-v3';
 try{const x=JSON.parse(localStorage.getItem(LS));if(x){S.lang=x.lang||'hi-IN';S.bills=x.bills||{};S.act=x.act||null}}catch(e){}
@@ -476,7 +476,7 @@ async function saveProfile(){const body={};FIELDS.forEach(([id,k])=>{body[k]=$(i
 async function logoutShop(){if(!confirm('Logout karein? Registration page phir khulega. Aapka hisaab safe rahega.'))return;
  try{await api('shop/logout',{});await sync();openProfile();showToast('👋 Logout ho gaya')}catch(e){showToast(e.message)}}
 function backupNow(){const blob=new Blob([window.LaxmiBackend.exportBackup()],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ai-laxmi-backup-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);showToast('⬇ Backup file save ho gayi')}
-async function restoreNow(f){if(!f)return;if(!confirm('Backup wapas laane par abhi ka hisaab badal jayega. Aage badhein?'))return;try{const text=await f.text();window.LaxmiBackend.importBackup(text);await sync();showToast('✅ Backup wapas aa gaya')}catch(e){showToast(e.message)}}
+async function restoreNow(f){if(!f)return;if(!confirm('Backup wapas laane par abhi ka hisaab badal jayega. Aage badhein?'))return;try{const text=await f.text();await window.LaxmiBackend.importBackup(text);await sync();showToast('✅ Backup wapas aa gaya')}catch(e){showToast(e.message)}}
 function setDisc(v){const b=B();if(!b)return;b.disc=Math.max(0,Math.min(billTotal(b),Number(v)||0));save();render()}
 
 /* ---------- install on phone ---------- */
