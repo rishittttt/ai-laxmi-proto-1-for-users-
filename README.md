@@ -136,7 +136,9 @@ The `docs/` folder is a static copy of the app for GitHub Pages. It needs no ser
 
 How this version differs from the server version:
 
-- Data (shop profile, bills, khata, expenses) is saved in **this phone's browser** (`localStorage`). Each phone has its own data; data does not sync between phones.
+- Data (shop profile, bills, khata, expenses) is saved in one shared **Firebase Realtime Database** (`https://ai-laxmi-default-rtdb.firebaseio.com/laxmi.json`). Every phone sees the same data. You can view it in the Firebase Console: Realtime Database -> Data.
+- Old phone data in `localStorage` moves to the database on first load, if the database is still empty.
+- The database rules must allow read and write (`".read": true, ".write": true`). Without open rules, the app shows a connection error.
 - Profile (⚙️) has **Backup save karein** and **Backup wapas laayein** to move data to another phone or keep a copy. Clearing browser data deletes the hisaab.
 - Photo Scan needs your own free Google Gemini key, pasted in the app. The key is saved only on that phone, not on a server. Default model: `gemini-3.5-flash-lite`.
 - OTP is demo mode: the code shows on screen, no SMS is sent.
