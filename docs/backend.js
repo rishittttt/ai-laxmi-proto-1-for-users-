@@ -1,7 +1,9 @@
-// Browser-only backend for the GitHub Pages build.
-// All data is saved in this browser (localStorage) instead of the SQLite server.
+// Static backend for the GitHub Pages build.
+// All data is saved in one shared Firebase Realtime Database (single JSON blob),
+// so every phone sees the same data and the data is visible in the Firebase Console.
 (function () {
-  const DB_KEY = 'laxmi-db-v1';
+  const DB_KEY = 'laxmi-db-v1'; // local copy (used only to move old phone data on first run)
+  const DB_URL = 'https://ai-laxmi-default-rtdb.firebaseio.com/laxmi.json';
   const KEY_KEY = 'laxmi-gemini-key';
   const MODEL = 'gemini-3.5-flash-lite';
 
@@ -14,6 +16,7 @@
   const SHOP_FIELDS = ['name', 'upi', 'gst', 'plot', 'address', 'city', 'pincode', 'phone', 'alt_phone', 'email', 'owner', 'terms'];
 
   let db = null;
+  let loading = null;
 
   function emptyDb() {
     return {
@@ -28,36 +31,74 @@
     };
   }
 
-  function load() {
+  function normalize(d) {
+    const src = d && typeof d === 'object' ? d : {};
+    const out = { ...emptyDb(), ...src };
+    out.shop = { ...emptyDb().shop, ...(src.shop || {}) };
+    for (const k of ['customers', 'items', 'bills', 'entries']) if (!Array.isArray(out[k])) out[k] = [];
+    return out;
+  }
+
+  const errNet = () => new Error('Shared database se connection nahi hua. Internet aur Firebase rules check karein');
+
+  async function remoteGet() {
+    const r = await fetch(DB_URL, { cache: 'no-store' });
+    if (!r.ok) throw errNet();
+    const d = await r.json();
+    return d && typeof d === 'object' ? d : null;
+  }
+
+  async function remotePut(data) {
+    const r = await fetch(DB_URL, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+    if (!r.ok) throw new Error('Data shared database me save nahi hua. Internet check karein');
+  }
+
+  // Load shared data once. If the shared database is empty, copy old phone data (if any) into it.
+  async function load() {
     if (db) return db;
-    try {
-      const raw = localStorage.getItem(DB_KEY);
-      if (raw) {
-        const d = JSON.parse(raw);
-        db = { ...emptyDb(), ...d };
-        db.shop = { ...emptyDb().shop, ...(d.shop || {}) };
-        for (const k of ['customers', 'items', 'bills', 'entries']) if (!Array.isArray(db[k])) db[k] = [];
-      } else db = emptyDb();
-    } catch (e) {
-      db = emptyDb();
+    if (!loading) {
+      loading = (async () => {
+        const remote = await remoteGet();
+        if (remote) {
+          db = normalize(remote);
+        } else {
+          let local = null;
+          try {
+            const raw = localStorage.getItem(DB_KEY);
+            if (raw) local = JSON.parse(raw);
+          } catch (e) {}
+          const seed = normalize(local);
+          await remotePut(seed);
+          db = seed;
+        }
+        try {
+          localStorage.setItem(DB_KEY, JSON.stringify(db));
+        } catch (e) {}
+        return db;
+      })();
+      loading.catch(() => { loading = null; });
     }
+    return loading;
+  }
+
+  function ready() {
+    if (!db) throw new Error('Data load nahi hua');
     return db;
   }
 
-  function save() {
+  async function save() {
+    await remotePut(db);
     try {
       localStorage.setItem(DB_KEY, JSON.stringify(db));
-    } catch (e) {
-      throw new Error('Phone me data save nahi ho paya (browser storage full ho sakta hai)');
-    }
+    } catch (e) {}
   }
 
   const nextId = (arr) => (arr.length ? Math.max(...arr.map((x) => Number(x.id) || 0)) + 1 : 1);
 
   // ---------- shop profile ----------
 
-  function getShop() {
-    const s = load().shop;
+  function shopOut(s) {
+    s = s || {};
     const out = { registered: 0, phone_verified: 0 };
     for (const f of SHOP_FIELDS) out[f] = s[f] || '';
     out.registered = Number(s.registered) || 0;
@@ -65,10 +106,14 @@
     return out;
   }
 
+  function getShop() {
+    return shopOut(ready().shop);
+  }
+
   const PHONE_RE = /^[6-9]\d{9}$/;
   const GST_RE = /^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]Z[0-9A-Z]$/;
 
-  function saveShop(data, { complete = false } = {}) {
+  async function saveShop(data, { complete = false } = {}) {
     const cur = getShop();
     const next = { ...cur };
     for (const f of SHOP_FIELDS) {
@@ -93,14 +138,20 @@
       if (!next.address) throw bad('address', 'Dukaan ka poora address likhein');
       next.registered = 1;
     }
-    load().shop = next;
-    save();
+    const old = ready().shop;
+    ready().shop = next;
+    try {
+      await save();
+    } catch (e) {
+      db.shop = old;
+      throw e;
+    }
     return getShop();
   }
 
-  function logoutShop() {
-    load().shop.registered = 0;
-    save();
+  async function logoutShop() {
+    ready().shop.registered = 0;
+    await save();
     return getShop();
   }
 
@@ -108,28 +159,28 @@
 
   function findCustomer(name) {
     const k = key(name);
-    return load().customers.find((c) => c.name_key === k) || null;
+    return ready().customers.find((c) => c.name_key === k) || null;
   }
 
   function ensureCustomer(name) {
     const found = findCustomer(name);
     if (found) return found;
-    const c = { id: nextId(load().customers), name: name_(name), name_key: key(name), phone: null, balance: 0, created_at: now() };
-    load().customers.push(c);
+    const c = { id: nextId(ready().customers), name: name_(name), name_key: key(name), phone: null, balance: 0, created_at: now() };
+    ready().customers.push(c);
     return c;
   }
 
-  function setPhone(name, phone) {
+  async function setPhone(name, phone) {
     const c = ensureCustomer(name);
     c.phone = phone;
-    save();
+    await save();
     return { ...c };
   }
 
   // ---------- bills ----------
 
   function learnItem(it) {
-    const d = load();
+    const d = ready();
     const item = d.items.find((x) => x.name_key === key(it.name));
     const rate = Number(it.total) / Number(it.qty);
     if (!item) {
@@ -140,7 +191,7 @@
     }
   }
 
-  function addSale({ customer, mode, billType, items, discount, note }) {
+  async function addSale({ customer, mode, billType, items, discount, note }) {
     if (!Array.isArray(items) || !items.length) throw new Error('Bill me koi saaman nahi hai');
     const clean_ = [];
     for (const raw of items) {
@@ -159,7 +210,7 @@
     if (mode !== 'cash' && mode !== 'udhar') throw new Error('Bikri cash ya udhar honi chahiye');
     if (mode === 'udhar' && !customer) throw new Error('Udhar ke liye grahak ka naam chahiye');
 
-    const d = load();
+    const d = ready();
     const cust = customer ? ensureCustomer(customer) : null;
     const billId = nextId(d.bills);
     d.bills.push({
@@ -176,12 +227,12 @@
     });
     for (const it of clean_) learnItem(it);
     if (cust && mode === 'udhar') cust.balance = Number(cust.balance) + total;
-    save();
+    await save();
     return { id: billId, total, gross, discount: disc, customer: cust ? cust.name : null };
   }
 
   function getBill(id) {
-    const d = load();
+    const d = ready();
     const bill = d.bills.find((b) => Number(b.id) === Number(id));
     if (!bill) return null;
     const customer = bill.customer_key
@@ -202,7 +253,7 @@
 
   // ---------- payments and expenses ----------
 
-  function addPayment({ customer, amount }) {
+  async function addPayment({ customer, amount }) {
     const amt = Number(amount);
     if (!customer) throw new Error('Kis grahak ne diye? Naam bataiye');
     if (!(amt > 0)) throw new Error('Raqam sahi nahi lag rahi');
@@ -211,10 +262,10 @@
     if (amt > Number(c.balance) + 0.001) {
       throw new Error(`${c.name} ka baaki sirf ₹${Number(c.balance).toLocaleString('en-IN')} hai`);
     }
-    const d = load();
+    const d = ready();
     d.entries.push({ id: nextId(d.entries), kind: 'jama', customer_key: c.name_key, customer_name: c.name, label: null, amount: amt, created_at: now() });
     c.balance = Number(c.balance) - amt;
-    save();
+    await save();
     const bal = c.balance;
     return {
       name: c.name,
@@ -223,20 +274,20 @@
     };
   }
 
-  function addExpense({ label, amount }) {
+  async function addExpense({ label, amount }) {
     const amt = Number(amount);
     if (!(amt > 0)) throw new Error('Kharcha ki raqam sahi nahi');
-    const d = load();
+    const d = ready();
     const lb = name_(label || 'Kharcha');
     d.entries.push({ id: nextId(d.entries), kind: 'expense', customer_key: null, customer_name: null, label: lb, amount: amt, created_at: now() });
-    save();
+    await save();
     return { label: lb, amount: amt };
   }
 
   // ---------- full state for the app ----------
 
   function getState() {
-    const d = load();
+    const d = ready();
     const shop = getShop();
     const customers = [...d.customers].sort((a, b) => Number(b.balance) - Number(a.balance) || String(a.name).localeCompare(String(b.name)));
     const price = {};
@@ -295,7 +346,7 @@
     return { ok: true, sent: false, demoCode: code };
   }
 
-  function otpVerify(phoneRaw, codeRaw) {
+  async function otpVerify(phoneRaw, codeRaw) {
     const phone = String(phoneRaw || '').replace(/\D/g, '').slice(-10);
     const code = String(codeRaw || '').trim();
     const rec = otps.get(phone);
@@ -314,8 +365,8 @@
     verifiedPhones.set(phone, Date.now() + 15 * 60 * 1000);
     const shop = getShop();
     if (shop.phone === phone) {
-      load().shop.phone_verified = 1;
-      save();
+      ready().shop.phone_verified = 1;
+      await save();
     }
     return { ok: true, phone };
   }
@@ -358,11 +409,10 @@
   // ---------- backup and restore ----------
 
   function exportBackup() {
-    load();
-    return JSON.stringify(db, null, 2);
+    return JSON.stringify(ready(), null, 2);
   }
 
-  function importBackup(text) {
+  async function importBackup(text) {
     let d;
     try {
       d = JSON.parse(text);
@@ -372,10 +422,9 @@
     if (!d || typeof d !== 'object' || !d.shop || !Array.isArray(d.bills) || !Array.isArray(d.customers)) {
       throw new Error('Ye AI Laxmi ka backup file nahi hai');
     }
-    db = { ...emptyDb(), ...d };
-    db.shop = { ...emptyDb().shop, ...(d.shop || {}) };
-    for (const k of ['customers', 'items', 'bills', 'entries']) if (!Array.isArray(db[k])) db[k] = [];
-    save();
+    await load();
+    db = normalize(d);
+    await save();
     return true;
   }
 
@@ -383,6 +432,7 @@
 
   async function api(path, body) {
     body = body || {};
+    if (path !== 'scan') await load();
     switch (path) {
       case 'state':
         return { ...getState(), scan: Boolean(getKey()) };
@@ -399,11 +449,11 @@
         const pick = {};
         for (const k of SHOP_FIELDS) if (body[k] !== undefined) pick[k] = body[k];
         const phone = String(pick.phone || '').replace(/\D/g, '').slice(-10);
-        if (phone && verifiedPhones.get(phone) > Date.now()) load().shop.phone_verified = 1;
+        if (phone && verifiedPhones.get(phone) > Date.now()) ready().shop.phone_verified = 1;
         return saveShop(pick, { complete: true });
       }
       case 'shop/logout':
-        return { ok: true, shop: logoutShop() };
+        return { ok: true, shop: await logoutShop() };
       case 'otp/start':
         return otpStart(body.phone);
       case 'otp/verify':
@@ -419,7 +469,7 @@
         const digits = String(phone || '').replace(/\D/g, '').slice(-10);
         if (!name) throw new Error('Grahak ka naam chahiye');
         if (!PHONE_RE.test(digits)) throw new Error('Mobile number sahi nahi (10 digit chahiye)');
-        const c = setPhone(name, digits);
+        const c = await setPhone(name, digits);
         return { name: c.name, phone: c.phone };
       }
       case 'sales':
