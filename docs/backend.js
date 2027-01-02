@@ -207,7 +207,7 @@
     if (disc < 0) throw new Error('Discount sahi nahi');
     if (disc >= gross) throw new Error('Discount bill se zyada nahi ho sakta');
     const total = Math.round((gross - disc) * 100) / 100;
-    if (mode !== 'cash' && mode !== 'udhar') throw new Error('Bikri cash ya udhar honi chahiye');
+    if (mode !== 'cash' && mode !== 'upi' && mode !== 'udhar') throw new Error('Bikri cash, UPI ya udhar honi chahiye');
     if (mode === 'udhar' && !customer) throw new Error('Udhar ke liye grahak ka naam chahiye');
 
     const d = ready();

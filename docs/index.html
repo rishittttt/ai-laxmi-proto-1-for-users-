@@ -135,8 +135,9 @@ button{touch-action:manipulation}
       <button onclick="copyPay()" class="px-2.5 py-1 bg-white text-slate-700 font-semibold rounded-lg border border-slate-200 text-xs shrink-0">📋 Pay link</button>
     </div>
     <button onclick="openWA()" class="w-full py-4 rounded-2xl bg-[#25D366] text-white font-extrabold text-base shadow-lg flex items-center justify-center gap-2 active:scale-95">➤ <span id="wa-cta">WhatsApp Par Bill Bhejo</span></button>
-    <div class="grid grid-cols-3 gap-2">
+    <div class="grid grid-cols-2 gap-2">
       <button onclick="finalize('cash')" class="py-3 rounded-2xl bg-emerald-800 text-white font-bold text-xs active:scale-95">💵 Paisa Aaya (Cash)</button>
+      <button onclick="finalize('upi')" class="py-3 rounded-2xl bg-blue-700 text-white font-bold text-xs active:scale-95">📲 UPI Se Aaya</button>
       <button onclick="finalize('udhar')" class="py-3 rounded-2xl bg-orange-600 text-white font-bold text-xs active:scale-95">📙 Udhar Me Likho</button>
       <button onclick="clearBill()" class="py-3 rounded-2xl bg-slate-200 text-slate-700 font-bold text-xs active:scale-95">🗑 Bill Hatayein</button>
     </div>
@@ -201,6 +202,16 @@ button{touch-action:manipulation}
       <button onclick="confirmMerge()" class="w-full py-3.5 rounded-2xl bg-emerald-700 text-white font-extrabold text-xs active:scale-95">✔ Haan, Bill Me Jodein (Merge)</button>
       <div class="grid grid-cols-2 gap-2"><button onclick="newSeparate()" class="py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-[11px]">📄 Naya Alag Bill</button><button onclick="closeMerge()" class="py-2.5 rounded-xl bg-rose-50 text-rose-700 font-bold text-[11px]">✕ Radd Karein</button></div>
     </div>
+  </div>
+</div>
+
+<div id="ph-modal" class="fixed inset-0 z-50 bg-black/60 hidden items-center justify-center p-4">
+  <div class="w-full max-w-[360px] bg-white rounded-3xl shadow-2xl p-4 space-y-3">
+    <h3 class="font-extrabold text-sm text-slate-900">📱 Grahak ka WhatsApp number</h3>
+    <p id="ph-note" class="text-[11px] text-slate-500"></p>
+    <input id="ph-input" type="tel" inputmode="numeric" placeholder="10 digit number (jaise 9876543210)" autocomplete="off" class="w-full border border-slate-200 rounded-xl px-3 py-3 text-base font-bold bg-slate-50 text-slate-900" onkeydown="if(event.key==='Enter')sendBillToPh()">
+    <button onclick="sendBillToPh()" class="w-full py-3.5 rounded-2xl bg-[#25D366] text-white font-extrabold text-sm active:scale-95">➤ WhatsApp Par Bill PDF Bhejein</button>
+    <button onclick="closePhModal()" class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs active:scale-95">Nahi, baad me</button>
   </div>
 </div>
 
@@ -380,9 +391,22 @@ async function finalize(mode){const b=B();if(!b||!b.items.length)return showToas
  const nm=b.n.replace(/\s*\(.*\)$/,'');
  let r;try{r=await api('sales',{customer:b.ck?nm:null,mode,bill_type:b.type,items:b.items.map(i=>({name:i.n,qty:i.q,unit:i.u,total:i.total})),discount:Number(b.disc)||0})}
  catch(e){return showToast(e.message)}
+ const ck=b.ck;
  delete S.bills[S.act];S.act=Object.keys(S.bills)[0]||null;save();await sync();
- if(mode==='cash'){tone(523,'triangle',.2);showToast(`💵 ${inr(r.total)} cash jama · Bill #${String(r.id).padStart(4,'0')} · PDF Bikri Hisab me 📄`)}
- else showToast(`📙 ${nm} ke khate me ${inr(r.total)} udhar likha · PDF Bikri Hisab me 📄`)}
+ if(mode==='cash'){tone(523,'triangle',.2);showToast(`💵 ${inr(r.total)} cash jama · Bill #${String(r.id).padStart(4,'0')}`)}
+ else if(mode==='upi'){tone(523,'triangle',.2);showToast(`📲 ${inr(r.total)} UPI jama · Bill #${String(r.id).padStart(4,'0')}`)}
+ else showToast(`📙 ${nm} ke khate me ${inr(r.total)} udhar likha · PDF Bikri Hisab me 📄`);
+ askPhone(r.id,ck,nm,r.total)}
+let pendingBill=null;
+function askPhone(id,ck,name,total){const c=ck&&S.cust[ck];pendingBill={id,ck,name};
+ $('ph-note').textContent=`${name} · Bill #${String(id).padStart(4,'0')} · ${inr(total)}`;
+ $('ph-input').value=c&&c.ph?c.ph.slice(2):'';
+ $('ph-modal').classList.replace('hidden','flex');setTimeout(()=>{try{$('ph-input').focus()}catch(e){}},50)}
+function closePhModal(){$('ph-modal').classList.replace('flex','hidden');pendingBill=null}
+async function sendBillToPh(){const p=pendingBill;if(!p)return;const ph=phoneFrom($('ph-input').value||'');
+ if(!ph)return showToast('Number sahi nahi: 10 digit likhein (6-9 se shuru)');
+ if(p.ck){try{await api('customers/phone',{name:p.name,phone:ph});await sync()}catch(e){return showToast(e.message)}}
+ closePhModal();await shareBillPdf(p.id,ph,true)}
 function clearBill(){const b=B();if(!b)return showToast('Koi bill nahi hai');delete S.bills[S.act];S.act=Object.keys(S.bills)[0]||null;save();render();showToast(`🗑 ${b.n} ka bill hata diya`)}
 function addToBills(u){const named=!!u.c,act=B();
  if(!named&&act){act.items.push(...u.items);if(u.credit)act.credit=true;go('dukaan');return showToast(`🧾 ${u.items.length} saaman ${act.n} ke bill me jude`)}
@@ -493,13 +517,15 @@ async function billPdfBlob(id){const bill=await api('bill',{id});if(!bill||!bill
 async function openBillPdf(id){let w=null;try{w=window.open('','_blank');const blob=await billPdfBlob(id);const url=URL.createObjectURL(blob);if(w)w.location.href=url;else{const a=document.createElement('a');a.href=url;a.download=pdfName(id);a.click()}setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){if(w)try{w.close()}catch(x){};showToast(e.message||'PDF nahi bani')}}
 function savedMsg(s){const pk=s.type!=='kaccha';
  return `🧾 *${S.shop}* – ${pk?'Pakka Bill':'Parcha'}\nBill No: #${String(s.id).padStart(4,'0')}\n${s.ck?'Namaste *'+(s.c||'')+' ji*! 🙏':'Namaste! 🙏'}\n`+(s.items||[]).map(i=>`• ${i.n} (${i.q} ${i.u}) – ${inr(i.total)}`).join('\n')+(s.discount?`\nDiscount: -${inr(s.discount)}`:'')+`\n*Kul Rashi: ${inr(s.total)}*`+(pk?'\n(GST shamil hai)':'')+`\nUPI: ${S.upi}\nDhanyavaad! 🙏`}
-async function shareBillPdf(id){const s=S.sales.find(x=>x.id===id)||{items:[]};const ph=(s.ck&&S.cust[s.ck]&&S.cust[s.ck].ph)||'',msg=savedMsg({...s,id});
+async function shareBillPdf(id,phone,direct){const s=S.sales.find(x=>x.id===id)||{items:[]};const ph=phone?'91'+phone:(s.ck&&S.cust[s.ck]&&S.cust[s.ck].ph)||'',msg=savedMsg({...s,id});
+ let w=null;if(direct){try{w=window.open('','_blank')}catch(e){}}
  try{const blob=await billPdfBlob(id);
   const file=new File([blob],pdfName(id),{type:'application/pdf'});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg,title:pdfName(id)});return}
+  if(!direct&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg,title:pdfName(id)});return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=pdfName(id);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
- }catch(e){showToast(e.message||'PDF nahi bani');return}
- window.open(waLink(ph,msg),'_blank','noopener');showToast('📄 PDF download hui. WhatsApp me grahak chunein aur file attach karein')}
+ }catch(e){if(w)try{w.close()}catch(x){};showToast(e.message||'PDF nahi bani');return}
+ const url=waLink(ph,msg);if(w)w.location.href=url;else window.open(url,'_blank','noopener');
+ showToast(phone?'📄 PDF download hui. WhatsApp khul raha hai: chat me 📎 dabakar PDF file attach karein':'📄 PDF download hui. WhatsApp me grahak chunein aur file attach karein')}
 
 /* ---------- voice ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,isRec=false;
@@ -545,8 +571,8 @@ function render(){const b=B(),c=b&&b.ck?S.cust[b.ck]:null,pk=!b||b.type==='pakka
  const ks=Object.entries(S.cust).sort((a,b)=>b[1].b-a[1].b);
  $('v-khata').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📒 Khata (Udhar)</h2><div class="card py-3"><span class="text-xs text-slate-500">Kul baaki</span><div class="font-num text-3xl text-amber-800">${inr(ks.reduce((t,[,x])=>t+x.b,0))}</div></div>`+(ks.length?ks.map(([k,x])=>`<div class="card py-3 flex items-center justify-between gap-2"><div class="min-w-0"><div class="font-bold text-sm truncate">${esc(x.n)}</div><div class="text-[11px] text-slate-400">${x.ph?'+91 '+x.ph.slice(2):'Number nahi hai'}</div></div><div class="text-right shrink-0"><div class="font-num text-xl ${x.b>0?'text-amber-700':'text-emerald-700'}">${x.b>0?inr(x.b):'Chukta'}</div>${x.b>0?`<button data-rem="${esc(k)}" class="text-[11px] font-bold text-emerald-700 underline">🔔 Yaad dilao</button>`:''}</div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-8">Abhi koi khata nahi. Bill banakar “Udhar Me Likho” dabayein.</div>');
  const td=S.sales.filter(s=>today(s.t)),sale=td.filter(s=>s.kind==='sale'),sum=f=>sale.filter(f).reduce((t,s)=>t+s.total,0),jama=td.filter(s=>s.kind==='jama').reduce((t,s)=>t+s.total,0),kh=S.exp.filter(e=>today(e.t)).reduce((t,e)=>t+e.amt,0);
- const ev=[...S.sales.map(s=>({t:s.t,a:s.c,b:s.kind==='jama'?'Jama (paisa mile)':`${s.mode==='udhar'?'Udhar':'Cash'} bikri · #${s.id}`,v:s.total,g:s.kind==='jama'||s.mode==='cash',id:s.kind==='sale'?s.id:null})),...S.exp.map(e=>({t:e.t,a:e.label,b:'Kharcha',v:-e.amt,g:false,id:null}))].sort((a,b)=>b.t-a.t).slice(0,30);
- $('v-bikri').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📈 Bikri Hisab (Aaj)</h2><div class="grid grid-cols-2 gap-2 text-center">${[['Total bikri',sum(()=>true),'emerald'],['Cash bikri',sum(s=>s.mode==='cash'),'emerald'],['Udhar bikri',sum(s=>s.mode==='udhar'),'amber'],['Udhar wapas',jama,'blue']].map(([l,v,c])=>`<div class="bg-${c}-50 border border-${c}-100 rounded-2xl p-3"><div class="text-[10px] font-bold text-${c}-700">${l}</div><div class="font-num text-2xl text-${c}-900">${inr(v)}</div></div>`).join('')}</div><div class="card py-3 text-xs text-slate-500">Kharcha aaj: <b class="text-slate-800">${inr(kh)}</b><br>Munafa ke liye kharid ka rate chahiye, wo abhi track nahi hota.</div><h3 class="font-bold text-sm text-slate-600 pt-1">Taaza entries</h3>`+(ev.length?ev.map(e=>`<div class="row"><div class="min-w-0"><div class="text-sm font-semibold truncate">${esc(e.a)}</div><div class="text-[10px] text-slate-400">${esc(e.b)} · ${new Date(e.t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div></div><div class="flex items-center gap-1.5 shrink-0"><span class="font-num text-lg ${e.g?'text-emerald-700':'text-slate-700'}">${e.v<0?'-':''}${inr(Math.abs(e.v))}</span>${e.id?`<button data-pdf="${e.id}" title="Bill PDF" class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">📄</button><button data-wapdf="${e.id}" title="WhatsApp" class="px-2 py-1 rounded-lg bg-[#25D366] text-[11px] font-bold text-white">➤</button>`:''}</div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-6">Abhi koi entry nahi.</div>')}
+ const ev=[...S.sales.map(s=>({t:s.t,a:s.c,b:s.kind==='jama'?'Jama (paisa mile)':`${s.mode==='udhar'?'Udhar':s.mode==='upi'?'UPI':'Cash'} bikri · #${s.id}`,v:s.total,g:s.kind==='jama'||s.mode==='cash'||s.mode==='upi',id:s.kind==='sale'?s.id:null})),...S.exp.map(e=>({t:e.t,a:e.label,b:'Kharcha',v:-e.amt,g:false,id:null}))].sort((a,b)=>b.t-a.t).slice(0,30);
+ $('v-bikri').innerHTML=`<h2 class="font-bold text-lg text-slate-800">📈 Bikri Hisab (Aaj)</h2><div class="grid grid-cols-2 gap-2 text-center">${[['Total bikri',sum(()=>true),'emerald'],['Cash bikri',sum(s=>s.mode==='cash'),'emerald'],['UPI bikri',sum(s=>s.mode==='upi'),'blue'],['Udhar bikri',sum(s=>s.mode==='udhar'),'amber'],['Udhar wapas',jama,'blue']].map(([l,v,c])=>`<div class="bg-${c}-50 border border-${c}-100 rounded-2xl p-3"><div class="text-[10px] font-bold text-${c}-700">${l}</div><div class="font-num text-2xl text-${c}-900">${inr(v)}</div></div>`).join('')}</div><div class="card py-3 text-xs text-slate-500">Kharcha aaj: <b class="text-slate-800">${inr(kh)}</b><br>Munafa ke liye kharid ka rate chahiye, wo abhi track nahi hota.</div><h3 class="font-bold text-sm text-slate-600 pt-1">Taaza entries</h3>`+(ev.length?ev.map(e=>`<div class="row"><div class="min-w-0"><div class="text-sm font-semibold truncate">${esc(e.a)}</div><div class="text-[10px] text-slate-400">${esc(e.b)} · ${new Date(e.t).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}</div></div><div class="flex items-center gap-1.5 shrink-0"><span class="font-num text-lg ${e.g?'text-emerald-700':'text-slate-700'}">${e.v<0?'-':''}${inr(Math.abs(e.v))}</span>${e.id?`<button data-pdf="${e.id}" title="Bill PDF" class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800">📄</button><button data-wapdf="${e.id}" title="WhatsApp" class="px-2 py-1 rounded-lg bg-[#25D366] text-[11px] font-bold text-white">➤</button>`:''}</div></div>`).join(''):'<div class="text-center text-xs text-slate-400 py-6">Abhi koi entry nahi.</div>')}
 $('pills').onclick=e=>{const b=e.target.closest('[data-bk]');if(b){S.act=b.dataset.bk;save();render()}};
 $('items-list').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){B().items.splice(+b.dataset.rm,1);save();render()}};
 $('v-khata').onclick=e=>{const b=e.target.closest('[data-rem]');if(b)remind(b.dataset.rem)};
