@@ -223,10 +223,10 @@ button{touch-action:manipulation}
       <div><h3 id="wa-name" class="font-bold text-sm"></h3><p id="wa-ph" class="text-[11px] text-emerald-200"></p></div>
     </div>
     <div class="flex-1 wa-bg p-3 overflow-y-auto space-y-3">
-      <div class="bg-[#FFF8C5] text-[#6E5A00] p-2 rounded-xl text-[10px] text-center">Ye bill ka preview hai. Hara button dabate hi asli WhatsApp khulega.</div>
+      <div class="bg-[#FFF8C5] text-[#6E5A00] p-2 rounded-xl text-[10px] text-center">Ye bill ka preview hai. Bill PDF payment final hone ke baad WhatsApp par jayega.</div>
       <div class="flex justify-end"><div id="wa-bubble" class="bg-[#DCF8C6] rounded-2xl rounded-tr-none p-3 max-w-[88%] shadow-md text-slate-800 text-xs whitespace-pre-line"></div></div>
     </div>
-    <div class="bg-slate-100 p-3"><button onclick="sendWA()" class="w-full py-3.5 rounded-2xl bg-[#25D366] text-white font-extrabold">➤ WhatsApp Kholein aur Bhejein</button></div>
+    <div class="bg-slate-100 p-3"><button onclick="sendWA()" class="w-full py-3.5 rounded-2xl bg-[#25D366] text-white font-extrabold">➤ Theek Hai, Payment Chunein</button></div>
   </div>
 </div>
 
@@ -457,7 +457,7 @@ function openWA(){const b=B();if(!b||!b.items.length)return showToast('Pehle bil
  $('wa-name').textContent=b.n;$('wa-ph').textContent=c&&c.ph?'+91 '+c.ph.slice(2):'Number nahi: WhatsApp me contact chunein';
  $('wa-av').textContent=ini(b.n)||'👤';$('wa-bubble').textContent=billMsg().replace(/\*/g,'');$('wa-modal').classList.replace('hidden','flex')}
 const closeWA=()=>$('wa-modal').classList.replace('flex','hidden');
-function sendWA(){const b=B();if(!b)return;const c=b.ck&&S.cust[b.ck];window.open(waLink(c&&c.ph,billMsg()),'_blank','noopener');closeWA();showToast('WhatsApp khul raha hai…')}
+function sendWA(){closeWA();showToast('Neeche Cash / UPI / Udhar dabayein. Phir number daalein, bill PDF WhatsApp par jayega')}
 function remind(k){const c=S.cust[k];if(!c||c.b<=0)return;window.open(waLink(c.ph,`Namaste ${c.n} ji! 🙏 ${S.shop} me aapka ${inr(c.b)} baaki hai. Suvidha se bhej dijiye.\nUPI: ${S.upi}`),'_blank','noopener')}
 
 /* ---------- dukaan profile: registration, OTP, logout ---------- */
@@ -517,15 +517,17 @@ async function billPdfBlob(id){const bill=await api('bill',{id});if(!bill||!bill
 async function openBillPdf(id){let w=null;try{w=window.open('','_blank');const blob=await billPdfBlob(id);const url=URL.createObjectURL(blob);if(w)w.location.href=url;else{const a=document.createElement('a');a.href=url;a.download=pdfName(id);a.click()}setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(e){if(w)try{w.close()}catch(x){};showToast(e.message||'PDF nahi bani')}}
 function savedMsg(s){const pk=s.type!=='kaccha';
  return `🧾 *${S.shop}* – ${pk?'Pakka Bill':'Parcha'}\nBill No: #${String(s.id).padStart(4,'0')}\n${s.ck?'Namaste *'+(s.c||'')+' ji*! 🙏':'Namaste! 🙏'}\n`+(s.items||[]).map(i=>`• ${i.n} (${i.q} ${i.u}) – ${inr(i.total)}`).join('\n')+(s.discount?`\nDiscount: -${inr(s.discount)}`:'')+`\n*Kul Rashi: ${inr(s.total)}*`+(pk?'\n(GST shamil hai)':'')+`\nUPI: ${S.upi}\nDhanyavaad! 🙏`}
-async function shareBillPdf(id,phone,direct){const s=S.sales.find(x=>x.id===id)||{items:[]};const ph=phone?'91'+phone:(s.ck&&S.cust[s.ck]&&S.cust[s.ck].ph)||'',msg=savedMsg({...s,id});
- let w=null;if(direct){try{w=window.open('','_blank')}catch(e){}}
+async function shareBillPdf(id,phone,direct){const s=S.sales.find(x=>x.id===id)||{items:[]};const ph=phone||(s.ck&&S.cust[s.ck]&&S.cust[s.ck].ph)||'',name=pdfName(id);
  try{const blob=await billPdfBlob(id);
-  const file=new File([blob],pdfName(id),{type:'application/pdf'});
-  if(!direct&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],text:msg,title:pdfName(id)});return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=pdfName(id);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
- }catch(e){if(w)try{w.close()}catch(x){};showToast(e.message||'PDF nahi bani');return}
- const url=waLink(ph,msg);if(w)w.location.href=url;else window.open(url,'_blank','noopener');
- showToast(phone?'📄 PDF download hui. WhatsApp khul raha hai: chat me 📎 dabakar PDF file attach karein':'📄 PDF download hui. WhatsApp me grahak chunein aur file attach karein')}
+  const file=new File([blob],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file],title:name});showToast(ph?`📄 WhatsApp me PDF bhejein: +91 ${ph}`:'📄 WhatsApp chunein aur PDF bhejein');return}
+   catch(e){if(e&&e.name==='AbortError')return}
+  }
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  window.open(ph?'https://wa.me/91'+ph:'https://wa.me/','_blank','noopener');
+  showToast(ph?'📄 PDF download hui. WhatsApp me 📎 dabakar PDF file bhejein':'📄 PDF download hui. WhatsApp me grahak chunein aur PDF file bhejein');
+ }catch(e){showToast(e.message||'PDF nahi bani')}}
 
 /* ---------- voice ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,isRec=false;
